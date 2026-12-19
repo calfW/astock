@@ -5,58 +5,121 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A股短线监控</title>
 <style>
-:root{--red:#d32f2f;--green:#2e7d32;--bg:#0d0d0d;--panel:#141414;--border:#2a2a2a;--text:#e0e0e0;--muted:#888}
+:root{
+  --bg:#0c0d0f; --panel:#121316; --panel2:#17181c;
+  --border:#1e2024; --border2:#2a2c31;
+  --text:#e6e7ea; --text2:#9a9ca3; --text3:#5f6169;
+  --red:#f23645; --green:#089981; --amber:#f0a020;
+  --red-bg:rgba(242,54,69,.14); --green-bg:rgba(8,153,129,.14);
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,"Segoe UI",sans-serif}
-header{display:flex;align-items:center;gap:16px;padding:8px 14px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:20;flex-wrap:wrap}
-header h1{font-size:15px;font-weight:600}
-nav{display:flex;gap:6px}
-nav a{color:var(--muted);text-decoration:none;padding:4px 10px;border-radius:4px;font-size:12px;cursor:pointer}
-nav a.active{color:var(--text);background:#222}
-#status{margin-left:auto;font-size:11px;color:var(--muted)}
-#indices{display:flex;gap:18px;padding:10px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap}
-.idx{min-width:140px}.idx .name{font-size:11px;color:var(--muted)}
-.idx .val{font-size:18px;font-weight:600}
-.up{color:var(--red)}.down{color:var(--green)}.flat{color:var(--muted)}
-#overview{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--border)}
-.stat{padding:10px 16px;border-right:1px solid var(--border);min-width:100px}
-.stat.clickable{cursor:default}
-.stat .label{font-size:11px;color:var(--muted)}
-.stat .num{font-size:20px;font-weight:700}
-.ladder-row{display:flex;gap:10px;padding:1px 0;cursor:default}
-.ladder-row .k{width:46px;color:var(--muted)}
-#chartWrap{padding:10px 14px;border-bottom:1px solid var(--border);position:relative}
-.chart-head{display:flex;align-items:center;gap:12px;margin-bottom:4px}
-.chart-head .title{font-size:12px;color:var(--muted)}
-.chart-head select,.chart-head button{background:#1a1a1a;border:1px solid #333;color:var(--text);padding:2px 8px;border-radius:3px;font-size:11px;cursor:pointer}
-#chartSvg{width:100%;display:block;cursor:pointer}
-#filters{display:flex;gap:10px;padding:8px 14px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--border)}
-#filters input,#filters select{background:#1a1a1a;border:1px solid #333;color:var(--text);padding:4px 8px;border-radius:3px;font-size:12px}
+body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.up{color:var(--red)} .down{color:var(--green)} .flat{color:var(--text2)}
+
+header{display:flex;align-items:center;gap:14px;padding:0 16px;height:44px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:30}
+header h1{font-size:14px;font-weight:600}
+nav{display:flex;gap:2px}
+nav a{color:var(--text2);text-decoration:none;padding:6px 12px;border-radius:4px;font-size:12.5px;cursor:pointer}
+nav a:hover{color:var(--text)}
+nav a.active{color:var(--text);background:var(--panel2)}
+#status{margin-left:auto;font-size:11px;color:var(--text3);white-space:nowrap}
+
+#indices{display:flex;border-bottom:1px solid var(--border);background:var(--panel);overflow-x:auto}
+#indices::-webkit-scrollbar{display:none}
+.idx{display:flex;align-items:baseline;gap:7px;padding:10px 16px;border-right:1px solid var(--border);white-space:nowrap;flex-shrink:0}
+.idx .name{font-size:11px;color:var(--text2)}
+.idx .val{font-size:15px;font-weight:600}
+.idx .chg{font-size:11px}
+
+#overview{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr)) minmax(230px,1.6fr) minmax(200px,1.4fr);border-bottom:1px solid var(--border);background:var(--panel)}
+.stat{padding:12px 16px;border-right:1px solid var(--border);min-width:0}
+.stat:last-child{border-right:none}
+.stat .label{font-size:11px;color:var(--text2)}
+.stat .num{font-size:21px;font-weight:600;line-height:1.25;margin-top:3px;white-space:nowrap}
+.stat .sub{font-size:11px;color:var(--text3);margin-top:2px}
+.rate-bar{height:3px;background:var(--border2);border-radius:2px;overflow:hidden;margin-top:7px}
+.rate-bar i{display:block;height:100%;background:var(--red)}
+.ladder{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.ladder-row{display:flex;align-items:center;gap:8px;font-size:11.5px;padding:2px 4px;border-radius:3px;cursor:default}
+.ladder-row:hover{background:var(--panel2)}
+.ladder-row .k{width:34px;color:var(--text2);flex-shrink:0}
+.ladder-row .bar{flex:1;height:3px;background:var(--border2);border-radius:2px;overflow:hidden}
+.ladder-row .bar i{display:block;height:100%;background:var(--red);opacity:.75}
+.ladder-row .n{width:26px;text-align:right;color:var(--text2)}
+.sector-line{font-size:12px;margin-top:5px;line-height:1.7}
+
+#chartWrap{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+.chart-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.chart-head .title{font-size:12px;font-weight:600}
+.chart-head .hint{font-size:11px;color:var(--text3)}
+.chart-head select{margin-left:auto;background:var(--bg);border:1px solid var(--border2);color:var(--text2);padding:3px 8px;border-radius:4px;font-size:11px;outline:none;cursor:pointer}
+#chartSvg{width:100%;display:block;cursor:pointer;user-select:none}
+
+#filters{display:flex;gap:8px;padding:9px 16px;align-items:center;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
+#filters input,#filters select{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:5px 9px;border-radius:4px;font-size:12px;outline:none}
+#filters input::placeholder{color:var(--text3)}
+#tableCount{font-size:11px;color:var(--text3);margin-left:auto}
+
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:12px}
-th,td{padding:5px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
-th{position:sticky;top:0;background:#111;cursor:pointer;font-weight:600;user-select:none}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead th{position:sticky;top:0;z-index:5;background:#0e0f11;color:var(--text2);font-weight:500;font-size:11px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:var(--text)}
+tbody td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px;vertical-align:middle}
+tbody tr:hover{background:#121316}
 td.num,th.num{text-align:right}
-.tag{display:inline-block;font-size:10px;padding:1px 5px;border-radius:3px;margin-right:3px;background:#2a2a2a}
-.tag.lb{background:#3a1a1a;color:#ff6b6b}
-.tag.zb{background:#3a2a1a;color:#ffa94d}
-.tag.yz{background:#1a2a3a;color:#74c0fc}
-.tag.sec{background:#222;color:#ccc;margin-bottom:2px}
-.reason-cell{max-width:280px;white-space:normal;cursor:default}
-#tooltip{position:fixed;pointer-events:none;background:#1e1e1e;border:1px solid #444;border-radius:4px;padding:8px 10px;font-size:12px;max-width:440px;z-index:1000;display:none;white-space:pre-wrap;box-shadow:0 4px 16px rgba(0,0,0,.5)}
-#realtimePage{display:none;padding:12px 14px}
-.rt-head{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
-.rt-stat .label{font-size:11px;color:var(--muted)}.rt-stat .num{font-size:18px;font-weight:700}
-.topic{border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden}
-.topic-h{padding:8px 12px;background:#141414;display:flex;justify-content:space-between;font-weight:600}
-.stock-row{display:flex;gap:12px;padding:6px 12px;border-top:1px solid #1e1e1e;flex-wrap:wrap;align-items:center}
-.stock-row .left{display:flex;gap:10px;min-width:300px;flex:1;flex-wrap:wrap;align-items:center}
-.stock-row .right{flex:2;min-width:240px;color:#bbb}
-.badge{font-size:10px;padding:1px 5px;border-radius:3px}
-.badge.sealed{background:#3a1a1a;color:#ff6b6b}
-.badge.broken{background:#3a2a1a;color:#ffa94d}
-.badge.resealed{background:#1a3a2a;color:#69db7c}
-@media(max-width:700px){.idx{min-width:115px}table{font-size:11px}th,td{padding:4px 6px}.stock-row .left{min-width:100%}}
+td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--text2)}
+
+.tag{display:inline-block;font-size:10.5px;line-height:1;padding:2.5px 5.5px;border-radius:3px;font-weight:500;vertical-align:middle;margin-right:3px}
+.tag.lb{background:var(--red-bg);color:#ff7a82;border:1px solid rgba(242,54,69,.28)}
+.tag.zb{background:rgba(240,160,32,.12);color:#f0a020;border:1px solid rgba(240,160,32,.28)}
+.tag.yz{background:rgba(77,141,255,.12);color:#6ba6ff;border:1px solid rgba(77,141,255,.28)}
+.tag.sec{background:var(--panel2);color:var(--text2);border:1px solid var(--border2);font-weight:400;margin:1px 3px 1px 0;white-space:nowrap}
+.reason-cell{max-width:360px;white-space:normal;line-height:1.9;cursor:default}
+
+#tooltip{position:fixed;pointer-events:none;background:#16171b;border:1px solid var(--border2);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.6;max-width:480px;max-height:80vh;overflow:auto;z-index:1000;display:none;color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.65)}
+#tooltip .tip-sec + .tip-sec{margin-top:10px}
+#tooltip .tip-title{font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500}
+#tooltip .tip-grid{display:flex;flex-wrap:wrap;gap:4px}
+#tooltip .tip-chip{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:3px;background:var(--panel2);border:1px solid var(--border2);color:var(--text2);white-space:nowrap}
+#tooltip .tip-chip-red{background:rgba(242,54,69,.14);border-color:rgba(242,54,69,.32);color:#ff8892}
+#tooltip .tip-chip-green{background:rgba(8,153,129,.14);border-color:rgba(8,153,129,.32);color:#4dd4b5}
+#tooltip .tip-row{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px}
+#tooltip .tip-idx{width:16px;color:var(--text3);text-align:right}
+#tooltip .tip-name{flex:1}
+#tooltip .tip-val{color:#ff7a82;font-variant-numeric:tabular-nums}
+
+#realtimePage{display:none;padding:14px 16px}
+.rt-head{display:flex;gap:32px;margin-bottom:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:6px;flex-wrap:wrap}
+.rt-stat .label{font-size:11px;color:var(--text2)}
+.rt-stat .num{font-size:20px;font-weight:600;margin-top:3px}
+.topic{border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden;background:var(--panel)}
+.topic-h{padding:9px 14px;background:var(--panel2);display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:12.5px;border-bottom:1px solid var(--border)}
+.topic-h .meta{font-weight:400;color:var(--text3);font-size:11px}
+.stock-row{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border);align-items:center;flex-wrap:wrap}
+.stock-row:first-child{border-top:none}
+.stock-row:hover{background:#121316}
+.stock-row .left{display:flex;gap:9px;align-items:center;min-width:330px;flex:0 0 auto;flex-wrap:wrap}
+.stock-row .name{font-weight:600}
+.stock-row .code{font-family:"SF Mono",ui-monospace,monospace;font-size:11px;color:var(--text3)}
+.stock-row .right{flex:1;color:var(--text2);font-size:12px;line-height:1.65;min-width:220px}
+.badge{font-size:10.5px;padding:2px 6px;border-radius:3px;font-weight:500}
+.badge.sealed{background:var(--red-bg);color:#ff7a82;border:1px solid rgba(242,54,69,.28)}
+.badge.broken{background:rgba(240,160,32,.12);color:#f0a020;border:1px solid rgba(240,160,32,.28)}
+.badge.resealed{background:rgba(8,153,129,.12);color:#2dd4a8;border:1px solid rgba(8,153,129,.3)}
+
+@media(max-width:900px){
+  #overview{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(2n){border-right:none}
+  .stat{padding:10px 12px}
+  .stat .num{font-size:18px}
+}
+@media(max-width:700px){
+  header{padding:0 10px;gap:8px}
+  #filters{padding:8px 10px}
+  #chartWrap{padding:8px 10px}
+  .stock-row .left{min-width:100%}
+  tbody td{padding:6px 8px}
+}
 </style>
 </head>
 <body>
@@ -74,14 +137,15 @@ td.num,th.num{text-align:right}
   <div id="overview"></div>
   <div id="chartWrap">
     <div class="chart-head">
-      <span class="title">短线最高连板高度（点击图表展开/收起）</span>
+      <span class="title">最高连板高度</span>
+      <span class="hint">点击图表展开 / 收起</span>
       <select id="chartDays">
         <option value="30">近30日</option>
         <option value="60">近60日</option>
         <option value="120">近120日</option>
       </select>
     </div>
-    <svg id="chartSvg" height="72" viewBox="0 0 900 72" preserveAspectRatio="none"></svg>
+    <svg id="chartSvg"></svg>
   </div>
   <div id="filters">
     <input id="q" placeholder="搜索代码 / 名称 / 题材" oninput="renderTable()">
@@ -98,18 +162,16 @@ td.num,th.num{text-align:right}
       <option value="yz">仅一字板</option>
       <option value="no">非一字板</option>
     </select>
-    <span id="tableCount" style="font-size:11px;color:var(--muted)"></span>
+    <span id="tableCount"></span>
   </div>
   <div class="table-wrap">
     <table id="ztTable">
       <thead><tr>
         <th onclick="sortBy('code')">代码</th>
         <th onclick="sortBy('name')">名称</th>
-        <th onclick="sortBy('lbc')">连板/炸板</th>
-        <th>一字</th>
         <th class="num" onclick="sortBy('pct')">涨幅</th>
         <th class="num" onclick="sortBy('ltsz')">流通市值</th>
-        <th>涨停原因/题材关联</th>
+        <th>涨停原因 / 题材</th>
         <th class="num" onclick="sortBy('vol')">成交量</th>
         <th class="num" onclick="sortBy('amount')">成交额</th>
         <th class="num" onclick="sortBy('fund')">封单金额</th>
@@ -146,18 +208,34 @@ const fmtAmt = v => {
 const fmtVol = v => {
   if (!v) return "—";
   if (v >= 1e4) return (v / 1e4).toFixed(1) + "万手";
-  return v.toFixed(0) + "手";
+  return Number(v).toFixed(0) + "手";
 };
 const fmtTime = t => {
   if (!t) return "—";
   t = String(t).padStart(6, "0");
   return t.slice(0, 2) + ":" + t.slice(2, 4) + ":" + t.slice(4, 6);
 };
-const regTip = data => {
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const regTip = html => {
   const id = "tip_" + (++TIP_SEQ);
-  TIP_MAP[id] = data;
+  TIP_MAP[id] = html;
   return id;
 };
+
+function tipSection(title, bodyHtml) {
+  return `<div class="tip-sec"><div class="tip-title">${esc(title)}</div>${bodyHtml}</div>`;
+}
+function tipChips(names, color) {
+  if (!names || !names.length) return `<span style="color:var(--text3)">无</span>`;
+  const c = color === 'red' ? 'tip-chip tip-chip-red' : color === 'green' ? 'tip-chip tip-chip-green' : 'tip-chip';
+  return `<div class="tip-grid">${names.map(n => `<span class="${c}">${esc(n)}</span>`).join("")}</div>`;
+}
+function tipSectorRows(sectors) {
+  if (!sectors || !sectors.length) return `<span style="color:var(--text3)">无</span>`;
+  return sectors.map(([k, v], i) =>
+    `<div class="tip-row"><span class="tip-idx">${i + 1}</span><span class="tip-name">${esc(k)}</span><span class="tip-val">${v} 家</span></div>`
+  ).join("");
+}
 
 async function load() {
   try {
@@ -165,7 +243,7 @@ async function load() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     SNAP = await r.json();
     document.getElementById("status").textContent =
-      `交易日 ${SNAP.date} · 数据抓取 ${new Date(SNAP.ts).toLocaleString()}`;
+      `交易日 ${SNAP.date} · 抓取 ${new Date(SNAP.ts).toLocaleString()}`;
     renderAll();
   } catch (e) {
     document.getElementById("status").textContent = "data.json 尚未生成，请到 Actions 手动触发一次 Fetch";
@@ -177,20 +255,15 @@ function showPage(p) {
   document.getElementById("realtimePage").style.display = p === "realtime" ? "block" : "none";
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.dataset.page === p));
   if (p === "realtime") renderRealtime();
+  if (p === "overview") renderChart();
 }
-
 document.querySelectorAll("nav a").forEach(a => {
-  a.addEventListener("click", e => {
-    e.preventDefault();
-    showPage(a.dataset.page);
-  });
+  a.addEventListener("click", e => { e.preventDefault(); showPage(a.dataset.page); });
 });
 
 function renderAll() {
-  renderIndices();
-  renderOverview();
-  renderChart();
-  renderTable();
+  TIP_MAP = {}; TIP_SEQ = 0;
+  renderIndices(); renderOverview(); renderChart(); renderTable();
   if (document.getElementById("realtimePage").style.display !== "none") renderRealtime();
 }
 
@@ -202,14 +275,15 @@ function renderIndices() {
   document.getElementById("indices").innerHTML =
     idx.map(x => `
       <div class="idx">
-        <div class="name">${x.name}</div>
-        <div class="val ${cls(x.pct)}">${x.price ?? "—"} <span style="font-size:12px">${fmtPct(x.pct)}</span></div>
-        <div style="font-size:11px;color:var(--muted)">${x.chg != null ? (x.chg > 0 ? "+" : "") + x.chg : ""}</div>
+        <span class="name">${x.name}</span>
+        <span class="val ${cls(x.pct)}">${x.price ?? "—"}</span>
+        <span class="chg ${cls(x.pct)}">${x.chg != null ? (x.chg > 0 ? "+" : "") + Number(x.chg).toFixed(2) : ""}</span>
+        <span class="chg ${cls(x.pct)}">${fmtPct(x.pct)}</span>
       </div>`).join("") +
     `<div class="idx">
-      <div class="name">沪深两市成交额</div>
-      <div class="val">${fmtAmt(totalAmt)}</div>
-      <div style="font-size:11px;color:var(--muted)">较上一交易日 ${diffAmt == null ? "—" : (diffAmt > 0 ? "+" : "") + fmtAmt(diffAmt)}</div>
+      <span class="name">沪深两市成交额</span>
+      <span class="val">${fmtAmt(totalAmt)}</span>
+      <span class="chg ${diffAmt == null ? "flat" : (diffAmt > 0 ? "up" : "down")}">${diffAmt == null ? "较昨 —" : "较昨 " + (diffAmt > 0 ? "+" : "") + fmtAmt(diffAmt)}</span>
     </div>`;
 }
 
@@ -217,100 +291,140 @@ function renderOverview() {
   const s = SNAP.stats;
   const maxStock = SNAP.zt.find(x => x.lbc === s.maxLbc) || {};
 
-  const tipZtDt = regTip(`涨停（${SNAP.zt.length}）：\n${SNAP.zt.map(x => x.name).join("  ") || "无"}\n\n跌停（${SNAP.dt.length}）：\n${SNAP.dt.map(x => x.name).join("  ") || "无"}`);
-  const tipYizi = regTip(`一字涨停（${s.yizi.length}）：\n${s.yizi.map(x => x.name).join("  ") || "无"}`);
-  const tipSectors = regTip(`涨停板块排名：\n${(s.topSectors || []).map(([k, v], i) => `${i + 1}. ${k}：${v}家`).join("\n") || "无"}`);
+  const tipZtDt = regTip(
+    tipSection(`涨停 ${SNAP.zt.length}`, tipChips(SNAP.zt.map(x => x.name), 'red')) +
+    tipSection(`跌停 ${SNAP.dt.length}`, tipChips(SNAP.dt.map(x => x.name), 'green'))
+  );
+  const tipYizi = regTip(tipSection(`一字涨停 ${s.yizi.length}`, tipChips(s.yizi.map(x => x.name), 'red')));
+  const tipSectors = regTip(tipSection(`涨停板块排名`, tipSectorRows(s.topSectors || [])));
+
+  const ladderKeys = ["5+", "4", "3", "2", "1"];
+  const ladderMax = Math.max(...ladderKeys.map(k => (s.ladder[k] || []).length), 1);
 
   document.getElementById("overview").innerHTML = `
-    <div class="stat clickable" data-tip-id="${tipZtDt}">
+    <div class="stat" data-tip-id="${tipZtDt}">
       <div class="label">涨停 / 跌停</div>
-      <div class="num"><span class="up">${s.ztCount}</span> / <span class="down">${s.dtCount}</span></div>
+      <div class="num"><span class="up">${s.ztCount}</span> <span style="color:var(--text3);font-weight:400">/</span> <span class="down">${s.dtCount}</span></div>
+      <div class="sub">含炸板 ${s.zbCount} 只</div>
     </div>
     <div class="stat">
       <div class="label">封板率</div>
       <div class="num">${Number(s.sealRate || 0).toFixed(1)}%</div>
-      <div style="font-size:11px;color:var(--muted)">涨停${s.ztCount} 炸板${s.zbCount}</div>
+      <div class="rate-bar"><i style="width:${Math.min(100, s.sealRate || 0)}%"></i></div>
+      <div class="sub">涨停 ${s.ztCount} · 炸板 ${s.zbCount}</div>
     </div>
-    <div class="stat clickable" data-tip-id="${tipYizi}">
+    <div class="stat" data-tip-id="${tipYizi}">
       <div class="label">一字涨停</div>
       <div class="num">${s.yizi.length}</div>
+      <div class="sub">当日开盘即封板</div>
     </div>
     <div class="stat">
       <div class="label">最高连板</div>
-      <div class="num">${s.maxLbc}板</div>
-      <div style="font-size:11px;color:var(--muted)">${maxStock.name || ""}</div>
+      <div class="num">${s.maxLbc} <span style="font-size:12px;color:var(--text2);font-weight:400">板</span></div>
+      <div class="sub">${maxStock.name || "—"}</div>
     </div>
-    <div class="stat" style="min-width:220px">
+    <div class="stat">
       <div class="label">连板梯队</div>
-      ${["5+", "4", "3", "2", "1"].map(k => {
-        const arr = s.ladder[k] || [];
-        const tipId = regTip(`${k === "5+" ? "5板及以上" : k === "1" ? "首板" : k + "板"}（${arr.length}）：\n${arr.map(x => x.name).join("  ") || "无"}`);
-        return `<div class="ladder-row" data-tip-id="${tipId}">
-          <span class="k">${k === "5+" ? "5板+" : k === "1" ? "首板" : k + "板"}</span>
-          <span>${arr.length}只</span>
-        </div>`;
-      }).join("")}
+      <div class="ladder">
+        ${ladderKeys.map(k => {
+          const arr = s.ladder[k] || [];
+          const tipId = regTip(tipSection(`${k === "5+" ? "5板及以上" : k === "1" ? "首板" : k + "板"} ${arr.length}`, tipChips(arr.map(x => x.name), 'red')));
+          const w = arr.length ? Math.max(6, (arr.length / ladderMax) * 100) : 0;
+          return `<div class="ladder-row" data-tip-id="${tipId}">
+            <span class="k">${k === "5+" ? "5板+" : k === "1" ? "首板" : k + "板"}</span>
+            <span class="bar"><i style="width:${w}%"></i></span>
+            <span class="n">${arr.length}</span>
+          </div>`;
+        }).join("")}
+      </div>
     </div>
-    <div class="stat clickable" style="min-width:200px" data-tip-id="${tipSectors}">
+    <div class="stat" data-tip-id="${tipSectors}">
       <div class="label">涨停板块排名</div>
-      <div class="num" style="font-size:13px">${(s.topSectors || []).slice(0, 3).map(([k, v]) => k + " " + v).join(" · ") || "—"}</div>
+      <div class="sector-line">${(s.topSectors || []).slice(0, 4).map(([k, v], i) =>
+        `<span style="color:${i === 0 ? 'var(--text)' : 'var(--text2)'}">${esc(k)}</span> <span style="color:var(--text3)">${v}</span>`
+      ).join(" &nbsp;·&nbsp; ") || "—"}</div>
+      <div class="sub">悬停查看完整排名</div>
     </div>`;
 }
 
 function renderChart() {
+  const svg = document.getElementById("chartSvg");
   const days = Number(document.getElementById("chartDays").value) || 30;
   const hist = (SNAP.history || []).slice(-days);
-  const svg = document.getElementById("chartSvg");
-  const H = CHART_EXPANDED ? 220 : 72;
-  svg.setAttribute("height", H);
-  svg.setAttribute("viewBox", `0 0 900 ${H}`);
+  const W = svg.clientWidth || (svg.parentElement.clientWidth - 32) || 900;
+  const H = CHART_EXPANDED ? 260 : 96;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.height = H + "px";
+
   if (!hist.length) {
-    svg.innerHTML = `<text x="10" y="30" fill="#888" font-size="12">暂无历史连板数据</text>`;
+    svg.innerHTML = `<text x="8" y="${H / 2 + 4}" fill="#5f6169" font-size="12">暂无历史连板数据</text>`;
     return;
   }
-  const padL = 26, padR = 20, padT = 16, padB = 18;
-  const W = 900;
+
+  const padL = CHART_EXPANDED ? 30 : 18;
+  const padR = 14;
+  const padT = 18;
+  const padB = CHART_EXPANDED ? 24 : 18;
   const maxV = Math.max(...hist.map(h => h.maxLbc), 3);
   const stepX = hist.length > 1 ? (W - padL - padR) / (hist.length - 1) : 0;
   const scaleY = v => H - padB - (v / maxV) * (H - padT - padB);
 
-  const pts = hist.map((h, i) => ({
-    x: padL + i * stepX,
-    y: scaleY(h.maxLbc),
-    d: h.date,
-    v: h.maxLbc
-  }));
-  const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-
-  let nodes = "";
-  pts.forEach((p, i) => {
-    const showLabel = CHART_EXPANDED || i % Math.ceil(hist.length / 10) === 0 || i === pts.length - 1;
-    const tipId = regTip(`${p.d.slice(0, 4)}-${p.d.slice(4, 6)}-${p.d.slice(6, 8)}\n最高连板：${p.v}板`);
-    nodes += `
-      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.2 : 2.5}" fill="#d32f2f" data-tip-id="${tipId}"></circle>
-      ${showLabel ? `<text x="${p.x}" y="${Math.max(10, p.y - 5)}" text-anchor="middle" fill="#ccc" font-size="${CHART_EXPANDED ? 10 : 9}">${p.v}</text>` : ""}
-    `;
-  });
+  const pts = hist.map((h, i) => ({ x: padL + i * stepX, y: scaleY(h.maxLbc), d: h.date, v: h.maxLbc }));
+  const linePath = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ");
+  const areaPath = linePath + ` L${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L${pts[0].x.toFixed(1)} ${H - padB} Z`;
 
   let grid = "";
   if (CHART_EXPANDED) {
     for (let v = 1; v <= maxV; v++) {
       const y = scaleY(v);
-      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#222" stroke-width="1"/>
-               <text x="4" y="${y + 3}" fill="#777" font-size="9">${v}</text>`;
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1a1b1f" stroke-width="1"/>
+               <text x="4" y="${y + 3}" fill="#5f6169" font-size="9">${v}</text>`;
     }
   }
 
-  svg.innerHTML = `${grid}
-    <polyline points="${poly}" fill="none" stroke="#d32f2f" stroke-width="1.6"/>
-    ${nodes}`;
+  const maxIdx = hist.reduce((m, h, i) => h.maxLbc > hist[m].maxLbc ? i : m, 0);
+  let labelIdx = new Set([0, pts.length - 1, maxIdx]);
+  if (CHART_EXPANDED) {
+    pts.forEach((_, i) => labelIdx.add(i));
+  } else if (pts.length > 8) {
+    const step = Math.ceil(pts.length / 7);
+    for (let i = 0; i < pts.length; i += step) labelIdx.add(i);
+  } else {
+    pts.forEach((_, i) => labelIdx.add(i));
+  }
+
+  let nodes = "";
+  pts.forEach((p, i) => {
+    const tipId = regTip(tipSection(`${p.d.slice(0,4)}-${p.d.slice(4,6)}-${p.d.slice(6,8)}`, `<div style="font-size:13px;color:#ff7a82;font-weight:600">最高连板 ${p.v} 板</div>`));
+    const showLabel = labelIdx.has(i);
+    const labelY = Math.max(11, p.y - 7);
+    nodes += `
+      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.4 : 2.6}" fill="#0c0d0f" stroke="#f23645" stroke-width="1.6" data-tip-id="${tipId}"></circle>
+      ${showLabel ? `<text x="${p.x}" y="${labelY}" text-anchor="middle" fill="${i === maxIdx ? '#ff7a82' : '#9a9ca3'}" font-size="${CHART_EXPANDED ? 10 : 9}" font-weight="${i === maxIdx ? 600 : 400}">${p.v}</text>` : ""}
+    `;
+  });
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f23645" stop-opacity=".28"/>
+        <stop offset="100%" stop-color="#f23645" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    ${grid}
+    <path d="${areaPath}" fill="url(#grad)"/>
+    <path d="${linePath}" fill="none" stroke="#f23645" stroke-width="1.7" stroke-linejoin="round"/>
+    ${nodes}
+  `;
 }
 
-document.getElementById("chartSvg").addEventListener("click", () => {
+document.getElementById("chartSvg").addEventListener("click", e => {
+  if (innerWidth < 768 && e.target.closest("[data-tip-id]")) return;
   CHART_EXPANDED = !CHART_EXPANDED;
   renderChart();
 });
 document.getElementById("chartDays").addEventListener("change", () => renderChart());
+window.addEventListener("resize", () => { if (SNAP && document.getElementById("overviewPage").style.display !== "none") renderChart(); });
 
 function renderTable() {
   if (!SNAP) return;
@@ -332,25 +446,31 @@ function renderTable() {
     return (x > y ? 1 : x < y ? -1 : 0) * SORT.dir;
   });
 
-  document.getElementById("tableCount").textContent = list.length + "只";
+  document.getElementById("tableCount").textContent = list.length + " 只";
   document.querySelector("#ztTable tbody").innerHTML = list.map(s => {
     const concepts = s.concepts || [];
     const top3 = concepts.slice(0, 3);
-    const fullTip = concepts.map(c => `${c.name} ${fmtPct(c.pct)}`).join("\n") || "暂无可靠归因";
+    const fullTip = tipSection("全部关联题材", tipChips(concepts.map(c => {
+      const pctText = c.pct == null ? "" : ` ${fmtPct(c.pct)}`;
+      return c.name + pctText;
+    }), null));
     const tipId = regTip(fullTip);
     return `
       <tr>
-        <td>${s.code}</td>
-        <td>${s.name}</td>
+        <td class="code">${s.code}</td>
         <td>
+          <span style="font-weight:500;margin-right:4px">${s.name}</span>
           ${s.lbc >= 2 ? `<span class="tag lb">${s.lbc}天${s.lbc}板</span>` : `<span class="tag lb">首板</span>`}
           ${s.zbc ? `<span class="tag zb">炸板${s.zbc}次</span>` : ""}
+          ${s.isYizi ? `<span class="tag yz">一字</span>` : ""}
         </td>
-        <td>${s.isYizi ? `<span class="tag yz">一字</span>` : ""}</td>
         <td class="num ${cls(s.pct)}">${fmtPct(s.pct)}</td>
         <td class="num">${fmtAmt(s.ltsz)}</td>
         <td class="reason-cell" data-tip-id="${tipId}">
-          ${top3.map(c => `<span class="tag sec">${c.name} ${fmtPct(c.pct)}</span>`).join("") || `<span style="color:#666">暂无可靠归因</span>`}
+          ${top3.map(c => {
+            const pctColor = c.pct == null ? 'var(--text3)' : c.pct > 0 ? '#ff7a82' : c.pct < 0 ? '#4dd4b5' : 'var(--text2)';
+            return `<span class="tag sec">${esc(c.name)}${c.pct != null ? ` <span style="color:${pctColor}">${fmtPct(c.pct)}</span>` : ''}</span>`;
+          }).join("") || `<span style="color:var(--text3)">暂无可靠归因</span>`}
         </td>
         <td class="num">${fmtVol(s.vol)}</td>
         <td class="num">${fmtAmt(s.amount)}</td>
@@ -374,31 +494,31 @@ function renderRealtime() {
   document.getElementById("rtStats").innerHTML = `
     <div class="rt-stat"><div class="label">今日触及涨停</div><div class="num">${touched.length}</div></div>
     <div class="rt-stat"><div class="label">当前封板</div><div class="num up">${s.ztCount}</div></div>
-    <div class="rt-stat"><div class="label">当前炸板</div><div class="num" style="color:#ffa94d">${s.zbCount}</div></div>
-    <div class="rt-stat"><div class="label">交易日 / 更新时间</div><div style="font-size:12px">${SNAP.date} · ${new Date(SNAP.ts).toLocaleTimeString()}</div></div>`;
+    <div class="rt-stat"><div class="label">当前炸板</div><div class="num" style="color:var(--amber)">${s.zbCount}</div></div>
+    <div class="rt-stat"><div class="label">交易日 / 更新时间</div><div style="font-size:12.5px;color:var(--text2);margin-top:6px">${SNAP.date} · ${new Date(SNAP.ts).toLocaleTimeString()}</div></div>`;
 
   const groups = {};
   for (const st of touched) {
     const concepts = (st.concepts && st.concepts.length) ? st.concepts : [{ name: st.sector || "其他", pct: 0 }];
     for (const c of concepts) {
-      const k = c.name;
-      (groups[k] = groups[k] || []).push({ ...st, _conceptPct: c.pct });
+      (groups[c.name] = groups[c.name] || []).push({ ...st, _conceptPct: c.pct || 0 });
     }
   }
 
-  const sortedTopics = Object.entries(groups).sort((a, b) => {
+  const sorted = Object.entries(groups).sort((a, b) => {
     const maxA = Math.max(...a[1].map(x => x.lbc || 1));
     const maxB = Math.max(...b[1].map(x => x.lbc || 1));
     return b[1].length - a[1].length || maxB - maxA;
   });
 
-  document.getElementById("rtTopics").innerHTML = sortedTopics.map(([k, arr]) => {
+  document.getElementById("rtTopics").innerHTML = sorted.map(([k, arr]) => {
     arr.sort((a, b) => (b.lbc - a.lbc) || (b._conceptPct - a._conceptPct) || (b.amount - a.amount));
+    const maxLbc = Math.max(...arr.map(x => x.lbc || 1));
     return `
       <div class="topic">
         <div class="topic-h">
-          <span>${k} <span style="font-weight:400;color:var(--muted);font-size:11px">触及涨停 ${arr.length}只 · 板块涨幅 ${fmtPct(arr[0]._conceptPct)}</span></span>
-          <span style="font-size:11px;color:var(--muted)">按连板/关联度排序</span>
+          <span>${esc(k)} <span class="meta">· 当日触及涨停 ${arr.length} 只 · 最高 ${maxLbc} 板</span></span>
+          <span class="meta">板块涨幅 ${fmtPct(arr[0]._conceptPct)}</span>
         </div>
         <div>
           ${arr.map(st => {
@@ -410,15 +530,15 @@ function renderRealtime() {
             return `
               <div class="stock-row">
                 <div class="left">
-                  <b>${st.name}</b>
-                  <span style="color:var(--muted)">${st.code}</span>
-                  <span class="${cls(st.pct)}">${fmtPct(st.pct)}</span>
+                  <span class="name">${st.name}</span>
+                  <span class="code">${st.code}</span>
+                  <span class="${cls(st.pct)}" style="font-weight:500">${fmtPct(st.pct)}</span>
                   <span class="tag lb">${st.lbc >= 2 ? st.lbc + "板" : "首板"}</span>
                   <span class="badge ${badgeCls}">${st.status || "封板"}</span>
                 </div>
                 <div class="right">
                   <div>${reasonText}</div>
-                  <div style="font-size:11px;color:var(--muted)">来源：${source} · 更新：${rtime}</div>
+                  <div style="font-size:11px;color:var(--text3);margin-top:2px">来源：${source} · 更新：${rtime}</div>
                 </div>
               </div>`;
           }).join("")}
@@ -427,37 +547,30 @@ function renderRealtime() {
   }).join("");
 }
 
-// 悬停浮层：事件委托，避免引号冲突
 const tipEl = document.getElementById("tooltip");
-let tipTimer = null;
-let tipVisible = false;
-let lastMouse = { x: 0, y: 0 };
+let tipTimer = null, tipVisible = false;
 
 function positionTip(x, y) {
-  const rect = tipEl.getBoundingClientRect();
-  let px = x + 16;
-  let py = y + 16;
-  if (px + rect.width > innerWidth - 8) px = x - rect.width - 16;
-  if (py + rect.height > innerHeight - 8) py = y - rect.height - 16;
+  const r = tipEl.getBoundingClientRect();
+  let px = x + 16, py = y + 16;
+  if (px + r.width > innerWidth - 8) px = x - r.width - 16;
+  if (py + r.height > innerHeight - 8) py = y - r.height - 16;
   tipEl.style.left = Math.max(4, px) + "px";
   tipEl.style.top = Math.max(4, py) + "px";
 }
-
 function openTip(target, x, y) {
   const id = target.dataset.tipId;
   if (!id || !TIP_MAP[id]) return;
-  tipEl.textContent = TIP_MAP[id];
+  tipEl.innerHTML = TIP_MAP[id];
   tipEl.style.display = "block";
   tipVisible = true;
   positionTip(x, y);
 }
-
 function closeTip() {
   tipEl.style.display = "none";
   tipVisible = false;
   if (tipTimer) { clearTimeout(tipTimer); tipTimer = null; }
 }
-
 document.addEventListener("mouseover", e => {
   if (innerWidth < 768) return;
   const t = e.target.closest("[data-tip-id]");
@@ -465,27 +578,20 @@ document.addEventListener("mouseover", e => {
   if (tipTimer) clearTimeout(tipTimer);
   tipTimer = setTimeout(() => openTip(t, e.clientX, e.clientY), 70);
 });
-
 document.addEventListener("mouseout", e => {
   if (innerWidth < 768) return;
   const t = e.target.closest("[data-tip-id]");
   if (!t) return;
   closeTip();
 });
-
 document.addEventListener("mousemove", e => {
-  lastMouse = { x: e.clientX, y: e.clientY };
   if (tipVisible && innerWidth >= 768) positionTip(e.clientX, e.clientY);
 });
-
 document.addEventListener("click", e => {
   if (innerWidth >= 768) return;
   const t = e.target.closest("[data-tip-id]");
-  if (t) {
-    openTip(t, 12, 70);
-  } else {
-    closeTip();
-  }
+  if (t) openTip(t, 12, 70);
+  else closeTip();
 });
 
 load();
