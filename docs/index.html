@@ -6,44 +6,123 @@
 <title>A股短线监控</title>
 <style>
 :root{
-  --bg:#ffffff; --panel:#fafbfc; --panel2:#f2f3f5;
-  --border:#e4e6ea; --border2:#d4d7dd;
-  --text:#1a1b1e; --text2:#5f6368; --text3:#9aa0a6;
-  --red:#d92b2b; --green:#0a8f5b; --amber:#d97706; --blue:#2563eb;
-  --red-bg:rgba(217,43,43,.08); --green-bg:rgba(10,143,91,.08);
-  --red-text:#c02323; --green-text:#097a4e;
+  --bg:#eef1f5;
+  --panel:#f7f8fa;
+  --panel2:#e7ebf0;
+  --border:#d5dbe3;
+  --border2:#c3cad5;
+  --text:#1f2329;
+  --text2:#5c6370;
+  --text3:#8a929e;
+  --red:#d92b2b;
+  --green:#0a8f5b;
+  --amber:#c96a00;
+  --blue:#2563eb;
+  --red-bg:rgba(217,43,43,.08);
+  --green-bg:rgba(10,143,91,.08);
+  --red-text:#c02323;
+  --green-text:#097a4e;
+  --header-h:48px;
 }
 body[data-theme="dark"]{
-  --bg:#16171a; --panel:#1e1f23; --panel2:#26272c;
-  --border:#2a2c32; --border2:#373a40;
-  --text:#e6e7ea; --text2:#a0a3a8; --text3:#6b6f75;
-  --red:#f23645; --green:#089981; --amber:#f0a020; --blue:#4d8dff;
-  --red-bg:rgba(242,54,69,.14); --green-bg:rgba(8,153,129,.14);
-  --red-text:#ff7a82; --green-text:#2dd4a8;
+  --bg:#15161a;
+  --panel:#1d1f24;
+  --panel2:#252830;
+  --border:#2c3038;
+  --border2:#3a404a;
+  --text:#e6e7ea;
+  --text2:#a0a3a8;
+  --text3:#6b6f75;
+  --red:#f23645;
+  --green:#089981;
+  --amber:#f0a020;
+  --blue:#4d8dff;
+  --red-bg:rgba(242,54,69,.14);
+  --green-bg:rgba(8,153,129,.14);
+  --red-text:#ff7a82;
+  --green-text:#2dd4a8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
-.up{color:var(--red)} .down{color:var(--green)} .flat{color:var(--text2)}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+  -webkit-font-smoothing:antialiased;
+}
+.up{color:var(--red)}
+.down{color:var(--green)}
+.flat{color:var(--text2)}
 
-header{display:flex;align-items:center;gap:14px;padding:0 16px;height:44px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:30}
-header h1{font-size:14px;font-weight:600}
+header{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:0 28px;
+  height:var(--header-h);
+  border-bottom:1px solid var(--border);
+  position:sticky;
+  top:0;
+  background:var(--bg);
+  z-index:30;
+}
+header h1{font-size:15px;font-weight:600}
 nav{display:flex;gap:2px}
-nav a{color:var(--text2);text-decoration:none;padding:6px 12px;border-radius:4px;font-size:12.5px;cursor:pointer}
+nav a{
+  color:var(--text2);
+  text-decoration:none;
+  padding:6px 12px;
+  border-radius:4px;
+  font-size:12.5px;
+  cursor:pointer;
+}
 nav a:hover{color:var(--text)}
 nav a.active{color:var(--text);background:var(--panel2)}
 #status{margin-left:auto;font-size:11px;color:var(--text3);white-space:nowrap}
-#themeToggle{background:var(--panel2);border:1px solid var(--border2);color:var(--text2);padding:4px 9px;border-radius:4px;font-size:11px;cursor:pointer;outline:none}
+#themeToggle{
+  background:var(--panel2);
+  border:1px solid var(--border2);
+  color:var(--text2);
+  padding:4px 9px;
+  border-radius:4px;
+  font-size:11px;
+  cursor:pointer;
+  outline:none;
+}
 #themeToggle:hover{color:var(--text)}
 
-#indices{display:flex;border-bottom:1px solid var(--border);background:var(--panel);overflow-x:auto}
+#indices{
+  display:flex;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  overflow-x:auto;
+  padding:0 28px;
+}
 #indices::-webkit-scrollbar{display:none}
-.idx{display:flex;align-items:baseline;gap:7px;padding:10px 16px;border-right:1px solid var(--border);white-space:nowrap;flex-shrink:0}
+.idx{
+  display:flex;
+  align-items:baseline;
+  gap:7px;
+  padding:10px 14px;
+  border-right:1px solid var(--border);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.idx:first-child{padding-left:0}
+.idx:last-child{border-right:none}
 .idx .name{font-size:11px;color:var(--text2)}
 .idx .val{font-size:15px;font-weight:600}
 .idx .chg{font-size:11px}
 
-#overview{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr)) minmax(230px,1.6fr) minmax(240px,1.8fr);border-bottom:1px solid var(--border);background:var(--panel)}
+#overview{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(110px,1fr)) minmax(230px,1.6fr) minmax(250px,1.9fr);
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  padding:0 28px;
+}
 .stat{padding:12px 16px;border-right:1px solid var(--border);min-width:0}
+.stat:first-child{padding-left:0}
 .stat:last-child{border-right:none}
 .stat .label{font-size:11px;color:var(--text2)}
 .stat .num{font-size:21px;font-weight:600;line-height:1.25;margin-top:3px;white-space:nowrap}
@@ -61,45 +140,130 @@ nav a.active{color:var(--text);background:var(--panel2)}
 .sector-rank{display:flex;flex-direction:column;gap:3px;margin-top:5px}
 .sector-row{display:flex;align-items:center;gap:7px;font-size:11.5px;cursor:default}
 .sector-row .ridx{width:14px;color:var(--text3);text-align:right;flex-shrink:0}
-.sector-row .rname{width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.sector-row .rname{width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .sector-row .rbar{flex:1;height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
 .sector-row .rbar i{display:block;height:100%;background:var(--red);opacity:.65}
 .sector-row .rnum{width:26px;text-align:right;color:var(--text2);flex-shrink:0}
 
-#chartWrap{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
+#chartWrap{
+  padding:12px 28px;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+}
 .chart-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .chart-head .title{font-size:12px;font-weight:600}
 .chart-head .hint{font-size:11px;color:var(--text3)}
-.chart-head select{margin-left:auto;background:var(--bg);border:1px solid var(--border2);color:var(--text2);padding:3px 8px;border-radius:4px;font-size:11px;outline:none;cursor:pointer}
+.chart-head select{
+  margin-left:auto;
+  background:var(--bg);
+  border:1px solid var(--border2);
+  color:var(--text2);
+  padding:3px 8px;
+  border-radius:4px;
+  font-size:11px;
+  outline:none;
+  cursor:pointer;
+}
 #chartSvg{width:100%;display:block;cursor:pointer;user-select:none}
 
-#filters{display:flex;gap:8px;padding:9px 16px;align-items:center;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap}
-#filters input,#filters select{background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:5px 9px;border-radius:4px;font-size:12px;outline:none}
+#filters{
+  display:flex;
+  gap:8px;
+  padding:9px 28px;
+  align-items:center;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+  flex-wrap:wrap;
+}
+#filters input,#filters select{
+  background:var(--bg);
+  border:1px solid var(--border2);
+  color:var(--text);
+  padding:5px 9px;
+  border-radius:4px;
+  font-size:12px;
+  outline:none;
+}
 #filters input::placeholder{color:var(--text3)}
 #tableCount{font-size:11px;color:var(--text3);margin-left:auto}
 
-.table-wrap{overflow-x:auto}
+.table-wrap{overflow-x:auto;padding:0 28px}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-thead th{position:sticky;top:0;z-index:5;background:var(--panel2);color:var(--text2);font-weight:500;font-size:11px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap}
+thead th{
+  position:sticky;
+  top:48px;
+  z-index:5;
+  background:var(--panel2);
+  color:var(--text2);
+  font-weight:500;
+  font-size:11px;
+  text-align:left;
+  padding:8px 10px;
+  border-bottom:1px solid var(--border2);
+  cursor:pointer;
+  user-select:none;
+  white-space:nowrap;
+}
 thead th:hover{color:var(--text)}
 tbody td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px;vertical-align:middle}
 tbody tr:hover{background:var(--panel)}
 td.num,th.num{text-align:right}
 td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--text2)}
 
-.tag{display:inline-block;font-size:10.5px;line-height:1;padding:2.5px 5.5px;border-radius:3px;font-weight:500;vertical-align:middle;margin-right:3px}
+.tag{
+  display:inline-block;
+  font-size:10.5px;
+  line-height:1;
+  padding:2.5px 5.5px;
+  border-radius:3px;
+  font-weight:500;
+  vertical-align:middle;
+  margin-right:3px;
+}
 .tag.lb{background:var(--red-bg);color:var(--red-text);border:1px solid rgba(217,43,43,.24)}
-.tag.zb{background:rgba(217,119,6,.1);color:var(--amber);border:1px solid rgba(217,119,6,.24)}
+.tag.zb{background:rgba(201,106,0,.1);color:var(--amber);border:1px solid rgba(201,106,0,.24)}
 .tag.yz{background:rgba(37,99,235,.1);color:var(--blue);border:1px solid rgba(37,99,235,.24)}
-.tag.sec{background:var(--panel2);color:var(--text2);border:1px solid var(--border2);font-weight:400;margin:1px 3px 1px 0;white-space:nowrap}
+.tag.sec{
+  background:var(--panel2);
+  color:var(--text2);
+  border:1px solid var(--border2);
+  font-weight:400;
+  margin:1px 3px 1px 0;
+  white-space:nowrap;
+}
 .reason-cell{max-width:380px;white-space:normal;line-height:1.9;cursor:default}
 
-#tooltip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.6;max-width:480px;max-height:80vh;overflow:auto;z-index:1000;display:none;color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#tooltip{
+  position:fixed;
+  pointer-events:none;
+  background:var(--panel);
+  border:1px solid var(--border2);
+  border-radius:6px;
+  padding:10px 12px;
+  font-size:12px;
+  line-height:1.6;
+  max-width:480px;
+  max-height:80vh;
+  overflow:auto;
+  z-index:1000;
+  display:none;
+  color:var(--text);
+  box-shadow:0 10px 30px rgba(0,0,0,.15);
+}
 body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 #tooltip .tip-sec + .tip-sec{margin-top:10px}
 #tooltip .tip-title{font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500}
 #tooltip .tip-grid{display:flex;flex-wrap:wrap;gap:4px}
-#tooltip .tip-chip{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:3px;background:var(--panel2);border:1px solid var(--border2);color:var(--text2);white-space:nowrap}
+#tooltip .tip-chip{
+  display:inline-block;
+  font-size:11.5px;
+  padding:2px 7px;
+  border-radius:3px;
+  background:var(--panel2);
+  border:1px solid var(--border2);
+  color:var(--text2);
+  white-space:nowrap;
+}
 #tooltip .tip-chip-red{background:var(--red-bg);border-color:rgba(217,43,43,.32);color:var(--red-text)}
 #tooltip .tip-chip-green{background:var(--green-bg);border-color:rgba(10,143,91,.32);color:var(--green-text)}
 #tooltip .tip-row{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px}
@@ -107,23 +271,56 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 #tooltip .tip-name{flex:1}
 #tooltip .tip-val{color:var(--red-text);font-variant-numeric:tabular-nums}
 
-#realtimePage{display:none;padding:14px 16px}
-.rt-head{display:flex;gap:32px;margin-bottom:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:6px;flex-wrap:wrap}
+#realtimePage{display:none;padding:16px 28px}
+.rt-head{
+  display:flex;
+  gap:32px;
+  margin-bottom:14px;
+  padding:12px 16px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:6px;
+  flex-wrap:wrap;
+}
 .rt-stat .label{font-size:11px;color:var(--text2)}
 .rt-stat .num{font-size:20px;font-weight:600;margin-top:3px}
-.topic{border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden;background:var(--panel)}
-.topic-h{padding:9px 14px;background:var(--panel2);display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:12.5px;border-bottom:1px solid var(--border)}
+.rt-note{font-size:11px;color:var(--text3);margin:-6px 0 12px 0;line-height:1.6}
+.topic{
+  border:1px solid var(--border);
+  border-radius:6px;
+  margin-bottom:10px;
+  overflow:hidden;
+  background:var(--panel);
+}
+.topic-h{
+  padding:9px 14px;
+  background:var(--panel2);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-weight:600;
+  font-size:12.5px;
+  border-bottom:1px solid var(--border);
+}
 .topic-h .meta{font-weight:400;color:var(--text3);font-size:11px}
-.stock-row{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border);align-items:center;flex-wrap:wrap}
+.stock-row{
+  display:flex;
+  gap:14px;
+  padding:8px 14px;
+  border-top:1px solid var(--border);
+  align-items:flex-start;
+  flex-wrap:wrap;
+}
 .stock-row:first-child{border-top:none}
 .stock-row:hover{background:var(--bg)}
 .stock-row .left{display:flex;gap:9px;align-items:center;min-width:330px;flex:0 0 auto;flex-wrap:wrap}
 .stock-row .name{font-weight:600}
 .stock-row .code{font-family:"SF Mono",ui-monospace,monospace;font-size:11px;color:var(--text3)}
-.stock-row .right{flex:1;color:var(--text2);font-size:12px;line-height:1.65;min-width:220px}
+.stock-row .right{flex:1;color:var(--text2);font-size:12px;line-height:1.65;min-width:240px}
+.stock-row .other-tags{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center}
 .badge{font-size:10.5px;padding:2px 6px;border-radius:3px;font-weight:500}
 .badge.sealed{background:var(--red-bg);color:var(--red-text);border:1px solid rgba(217,43,43,.28)}
-.badge.broken{background:rgba(217,119,6,.1);color:var(--amber);border:1px solid rgba(217,119,6,.28)}
+.badge.broken{background:rgba(201,106,0,.1);color:var(--amber);border:1px solid rgba(201,106,0,.28)}
 .badge.resealed{background:var(--green-bg);color:var(--green-text);border:1px solid rgba(10,143,91,.3)}
 
 @media(max-width:900px){
@@ -133,9 +330,13 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
   .stat .num{font-size:18px}
 }
 @media(max-width:700px){
-  header{padding:0 10px;gap:8px}
-  #filters{padding:8px 10px}
-  #chartWrap{padding:8px 10px}
+  header{padding:0 12px;gap:8px}
+  #indices{padding:0 12px}
+  #overview{padding:0 12px}
+  #chartWrap{padding:8px 12px}
+  #filters{padding:8px 12px}
+  .table-wrap{padding:0 12px}
+  #realtimePage{padding:12px}
   .stock-row .left{min-width:100%}
   tbody td{padding:6px 8px}
 }
@@ -158,7 +359,7 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
   <div id="chartWrap">
     <div class="chart-head">
       <span class="title">最高连板高度</span>
-      <span class="hint">点击图表展开 / 收起</span>
+      <span class="hint">点击展开 · 历史自部署日起累积</span>
       <select id="chartDays">
         <option value="30">近30日</option>
         <option value="60">近60日</option>
@@ -205,6 +406,7 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 
 <div id="realtimePage">
   <div class="rt-head" id="rtStats"></div>
+  <div class="rt-note">分类按主要关联题材收敛（当日触及涨停 ≥3 只独立成类），一只股票只进入主类，其余关联题材显示在个股行内标签中。归因合并财联社 / 同花顺 / 东方财富，不可靠时标注来源，不编造。</div>
   <div id="rtTopics"></div>
 </div>
 
@@ -254,7 +456,10 @@ const fmtTime = t => {
   t = String(t).padStart(6, "0");
   return t.slice(0, 2) + ":" + t.slice(2, 4) + ":" + t.slice(4, 6);
 };
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
 const regTip = html => {
   const id = "tip_" + (++TIP_SEQ);
   TIP_MAP[id] = html;
@@ -297,12 +502,19 @@ function showPage(p) {
   if (p === "overview") renderChart();
 }
 document.querySelectorAll("nav a").forEach(a => {
-  a.addEventListener("click", e => { e.preventDefault(); showPage(a.dataset.page); });
+  a.addEventListener("click", e => {
+    e.preventDefault();
+    showPage(a.dataset.page);
+  });
 });
 
 function renderAll() {
-  TIP_MAP = {}; TIP_SEQ = 0;
-  renderIndices(); renderOverview(); renderChart(); renderTable();
+  TIP_MAP = {};
+  TIP_SEQ = 0;
+  renderIndices();
+  renderOverview();
+  renderChart();
+  renderTable();
   if (document.getElementById("realtimePage").style.display !== "none") renderRealtime();
 }
 
@@ -339,7 +551,6 @@ function renderOverview() {
 
   const ladderKeys = ["5+", "4", "3", "2", "1"];
   const ladderMax = Math.max(...ladderKeys.map(k => (s.ladder[k] || []).length), 1);
-
   const topSectors = (s.topSectors || []).slice(0, 5);
   const sectorMax = topSectors.length ? topSectors[0][1] : 1;
 
@@ -398,33 +609,45 @@ function renderOverview() {
 
 function renderChart() {
   const svg = document.getElementById("chartSvg");
+  if (!svg) return;
   const days = Number(document.getElementById("chartDays").value) || 30;
   const hist = (SNAP.history || []).slice(-days);
-  const W = svg.clientWidth || (svg.parentElement.clientWidth - 32) || 900;
-  const H = CHART_EXPANDED ? 260 : 96;
+  const W = svg.clientWidth || (svg.parentElement.clientWidth - 56) || 900;
+  const H = CHART_EXPANDED ? 280 : 100;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.style.height = H + "px";
 
   if (!hist.length) {
-    svg.innerHTML = `<text x="8" y="${H / 2 + 4}" fill="#9aa0a6" font-size="12">暂无历史连板数据</text>`;
+    svg.innerHTML = `<text x="8" y="${H / 2 + 4}" fill="${cssVar('--text3')}" font-size="12">暂无历史连板数据</text>`;
     return;
   }
 
-  const padL = CHART_EXPANDED ? 30 : 18;
-  const padR = 14;
-  const padT = 18;
-  const padB = CHART_EXPANDED ? 24 : 18;
+  const padL = CHART_EXPANDED ? 34 : 22;
+  const padR = 16;
+  const padT = 22;
+  const padB = CHART_EXPANDED ? 28 : 20;
   const maxV = Math.max(...hist.map(h => h.maxLbc), 3);
-  const stepX = hist.length > 1 ? (W - padL - padR) / (hist.length - 1) : 0;
+  const n = hist.length;
+  const stepX = n > 1 ? (W - padL - padR) / (n - 1) : 0;
   const scaleY = v => H - padB - (v / maxV) * (H - padT - padB);
 
-  const pts = hist.map((h, i) => ({ x: padL + i * stepX, y: scaleY(h.maxLbc), d: h.date, v: h.maxLbc }));
-  const linePath = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ");
-  const areaPath = linePath + ` L${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L${pts[0].x.toFixed(1)} ${H - padB} Z`;
+  const pts = hist.map((h, i) => ({
+    x: n === 1 ? padL + (W - padL - padR) / 2 : padL + i * stepX,
+    y: scaleY(h.maxLbc),
+    d: h.date,
+    v: h.maxLbc
+  }));
 
-  const gridColor = cssVar("--border") || "#e4e6ea";
-  const textMuted = cssVar("--text2") || "#5f6368";
-  const text3 = cssVar("--text3") || "#9aa0a6";
+  const linePath = n > 1
+    ? pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ")
+    : "";
+  const areaPath = n > 1
+    ? linePath + ` L${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L${pts[0].x.toFixed(1)} ${H - padB} Z`
+    : "";
+
+  const gridColor = cssVar("--border") || "#d5dbe3";
+  const textMuted = cssVar("--text2") || "#5c6370";
+  const text3 = cssVar("--text3") || "#8a929e";
   const lineColor = cssVar("--red") || "#d92b2b";
 
   let grid = "";
@@ -434,42 +657,56 @@ function renderChart() {
       grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridColor}" stroke-width="1"/>
                <text x="4" y="${y + 3}" fill="${text3}" font-size="9">${v}</text>`;
     }
+    if (n > 1) {
+      const step = Math.ceil(n / 8);
+      for (let i = 0; i < n; i += step) {
+        const p = pts[i];
+        grid += `<text x="${p.x}" y="${H - 8}" text-anchor="middle" fill="${text3}" font-size="9">${p.d.slice(4, 6)}-${p.d.slice(6, 8)}</text>`;
+      }
+    }
   }
 
   const maxIdx = hist.reduce((m, h, i) => h.maxLbc > hist[m].maxLbc ? i : m, 0);
-  let labelIdx = new Set([0, pts.length - 1, maxIdx]);
+  let labelIdx = new Set([0, n - 1, maxIdx]);
   if (CHART_EXPANDED) {
     pts.forEach((_, i) => labelIdx.add(i));
-  } else if (pts.length > 8) {
-    const step = Math.ceil(pts.length / 7);
-    for (let i = 0; i < pts.length; i += step) labelIdx.add(i);
+  } else if (n > 8) {
+    const step = Math.ceil(n / 7);
+    for (let i = 0; i < n; i += step) labelIdx.add(i);
   } else {
     pts.forEach((_, i) => labelIdx.add(i));
   }
 
   let nodes = "";
   pts.forEach((p, i) => {
-    const tipId = regTip(tipSection(`${p.d.slice(0,4)}-${p.d.slice(4,6)}-${p.d.slice(6,8)}`, `<div style="font-size:13px;color:var(--red-text);font-weight:600">最高连板 ${p.v} 板</div>`));
+    const tipId = regTip(tipSection(
+      `${p.d.slice(0, 4)}-${p.d.slice(4, 6)}-${p.d.slice(6, 8)}`,
+      `<div style="font-size:13px;color:var(--red-text);font-weight:600">最高连板 ${p.v} 板</div>`
+    ));
     const showLabel = labelIdx.has(i);
-    const labelY = Math.max(11, p.y - 7);
+    const labelY = Math.max(12, p.y - 7);
     nodes += `
-      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.4 : 2.6}" fill="${cssVar('--bg')}" stroke="${lineColor}" stroke-width="1.6" data-tip-id="${tipId}"></circle>
+      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.4 : 2.8}" fill="${cssVar('--bg')}" stroke="${lineColor}" stroke-width="1.6" data-tip-id="${tipId}"></circle>
       ${showLabel ? `<text x="${p.x}" y="${labelY}" text-anchor="middle" fill="${i === maxIdx ? lineColor : textMuted}" font-size="${CHART_EXPANDED ? 10 : 9}" font-weight="${i === maxIdx ? 600 : 400}">${p.v}</text>` : ""}
     `;
   });
 
   const gradId = "grad" + Date.now();
-  svg.innerHTML = `
+  const defs = n > 1 ? `
     <defs>
       <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${lineColor}" stop-opacity=".22"/>
         <stop offset="100%" stop-color="${lineColor}" stop-opacity="0"/>
       </linearGradient>
-    </defs>
+    </defs>` : "";
+
+  svg.innerHTML = `
+    ${defs}
     ${grid}
-    <path d="${areaPath}" fill="url(#${gradId})"/>
-    <path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="1.7" stroke-linejoin="round"/>
+    ${n > 1 ? `<path d="${areaPath}" fill="url(#${gradId})"/>` : ""}
+    ${n > 1 ? `<path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="1.7" stroke-linejoin="round"/>` : ""}
     ${nodes}
+    ${n === 1 ? `<text x="${pts[0].x}" y="${H - 6}" text-anchor="middle" fill="${text3}" font-size="10">${pts[0].d.slice(4, 6)}-${pts[0].d.slice(6, 8)}</text>` : ""}
   `;
 }
 
@@ -479,7 +716,9 @@ document.getElementById("chartSvg").addEventListener("click", e => {
   renderChart();
 });
 document.getElementById("chartDays").addEventListener("change", () => renderChart());
-window.addEventListener("resize", () => { if (SNAP && document.getElementById("overviewPage").style.display !== "none") renderChart(); });
+window.addEventListener("resize", () => {
+  if (SNAP && document.getElementById("overviewPage").style.display !== "none") renderChart();
+});
 
 function renderTable() {
   if (!SNAP) return;
@@ -552,36 +791,79 @@ function renderRealtime() {
     <div class="rt-stat"><div class="label">当前炸板</div><div class="num" style="color:var(--amber)">${s.zbCount}</div></div>
     <div class="rt-stat"><div class="label">交易日 / 更新时间</div><div style="font-size:12.5px;color:var(--text2);margin-top:6px">${SNAP.date} · ${new Date(SNAP.ts).toLocaleTimeString()}</div></div>`;
 
-  const groups = {};
-  for (const st of touched) {
-    const concepts = (st.concepts && st.concepts.length) ? st.concepts : [{ name: st.sector || "其他", pct: 0 }];
-    for (const c of concepts) {
-      (groups[c.name] = groups[c.name] || []).push({ ...st, _conceptPct: c.pct || 0 });
-    }
-  }
+  const threshold = 3;
+  const count = {};
+  touched.forEach(st => {
+    (st.concepts || []).forEach(c => {
+      if (c && c.name) count[c.name] = (count[c.name] || 0) + 1;
+    });
+  });
+  const majorNames = new Set(
+    Object.entries(count)
+      .filter(([k, v]) => v >= threshold)
+      .map(([k]) => k)
+  );
 
-  const sorted = Object.entries(groups).sort((a, b) => {
+  const groups = {};
+  touched.forEach(st => {
+    const cs = (st.concepts || []).filter(c => c && c.name);
+    const major = cs.find(c => majorNames.has(c.name));
+    const mainName = major ? major.name : "其他题材";
+    const mainPct = major ? major.pct : null;
+    const others = cs.filter(c => c.name !== mainName);
+    (groups[mainName] = groups[mainName] || []).push({
+      ...st,
+      _mainPct: mainPct,
+      _others: others
+    });
+  });
+
+  let entries = Object.entries(groups);
+  entries.sort((a, b) => {
+    if (a[0] === "其他题材") return 1;
+    if (b[0] === "其他题材") return -1;
     const maxA = Math.max(...a[1].map(x => x.lbc || 1));
     const maxB = Math.max(...b[1].map(x => x.lbc || 1));
     return b[1].length - a[1].length || maxB - maxA;
   });
 
-  document.getElementById("rtTopics").innerHTML = sorted.map(([k, arr]) => {
-    arr.sort((a, b) => (b.lbc - a.lbc) || (b._conceptPct - a._conceptPct) || (b.amount - a.amount));
+  document.getElementById("rtTopics").innerHTML = entries.map(([k, arr]) => {
+    arr.sort((a, b) =>
+      (b.lbc - a.lbc) ||
+      ((b._mainPct ?? -1e9) - (a._mainPct ?? -1e9)) ||
+      (b.amount - a.amount)
+    );
     const maxLbc = Math.max(...arr.map(x => x.lbc || 1));
+    const pctVal = arr[0]._mainPct;
+    const pctText = pctVal == null ? "—" : fmtPct(pctVal);
+
     return `
       <div class="topic">
         <div class="topic-h">
-          <span>${esc(k)} <span class="meta">· 当日触及涨停 ${arr.length} 只 · 最高 ${maxLbc} 板</span></span>
-          <span class="meta">板块涨幅 ${fmtPct(arr[0]._conceptPct)}</span>
+          <span>${esc(k)} <span class="meta">· 触及涨停 ${arr.length} 只 · 最高 ${maxLbc} 板</span></span>
+          <span class="meta">板块涨幅 ${pctText}</span>
         </div>
         <div>
           ${arr.map(st => {
             const badgeCls = st.status === "封板" ? "sealed" : st.status === "回封" ? "resealed" : "broken";
             const rinfo = SNAP.reasons[st.code] || {};
-            const reasonText = rinfo.text || "暂无可靠归因";
+            const reasonText = rinfo.text || st.reason || "暂无可靠归因";
             const source = rinfo.source || "—";
             const rtime = rinfo.ts ? new Date(rinfo.ts).toLocaleTimeString() : "—";
+
+            const others = st._others || [];
+            const otherTags = others.slice(0, 3).map(c => {
+              const pctColor = c.pct == null ? 'var(--text3)' : c.pct > 0 ? 'var(--red-text)' : c.pct < 0 ? 'var(--green-text)' : 'var(--text2)';
+              return `<span class="tag sec">${esc(c.name)}${c.pct != null ? ` <span style="color:${pctColor}">${fmtPct(c.pct)}</span>` : ''}</span>`;
+            }).join("");
+            const moreCount = others.length > 3
+              ? `<span style="font-size:10.5px;color:var(--text3)">+${others.length - 3}</span>`
+              : "";
+            const otherTipId = regTip(tipSection(
+              "其他关联题材",
+              tipChips(others.map(c => c.name + (c.pct != null ? ` ${fmtPct(c.pct)}` : "")), null)
+            ));
+
             return `
               <div class="stock-row">
                 <div class="left">
@@ -590,10 +872,11 @@ function renderRealtime() {
                   <span class="${cls(st.pct)}" style="font-weight:500">${fmtPct(st.pct)}</span>
                   <span class="tag lb">${st.lbc >= 2 ? st.lbc + "板" : "首板"}</span>
                   <span class="badge ${badgeCls}">${st.status || "封板"}</span>
+                  <span class="other-tags" data-tip-id="${otherTipId}">${otherTags}${moreCount}</span>
                 </div>
                 <div class="right">
-                  <div>${reasonText}</div>
-                  <div style="font-size:11px;color:var(--text3);margin-top:2px">来源：${source} · 更新：${rtime}</div>
+                  <div>${esc(reasonText)}</div>
+                  <div style="font-size:11px;color:var(--text3);margin-top:2px">来源：${esc(source)} · 更新：${rtime}</div>
                 </div>
               </div>`;
           }).join("")}
@@ -603,11 +886,13 @@ function renderRealtime() {
 }
 
 const tipEl = document.getElementById("tooltip");
-let tipTimer = null, tipVisible = false;
+let tipTimer = null;
+let tipVisible = false;
 
 function positionTip(x, y) {
   const r = tipEl.getBoundingClientRect();
-  let px = x + 16, py = y + 16;
+  let px = x + 16;
+  let py = y + 16;
   if (px + r.width > innerWidth - 8) px = x - r.width - 16;
   if (py + r.height > innerHeight - 8) py = y - r.height - 16;
   tipEl.style.left = Math.max(4, px) + "px";
@@ -624,8 +909,12 @@ function openTip(target, x, y) {
 function closeTip() {
   tipEl.style.display = "none";
   tipVisible = false;
-  if (tipTimer) { clearTimeout(tipTimer); tipTimer = null; }
+  if (tipTimer) {
+    clearTimeout(tipTimer);
+    tipTimer = null;
+  }
 }
+
 document.addEventListener("mouseover", e => {
   if (innerWidth < 768) return;
   const t = e.target.closest("[data-tip-id]");
