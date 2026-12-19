@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p docs
           python3 - <<'PYEOF'
-          import json, time, urllib.request, os, re
+          import json, time, urllib.request, urllib.parse, os, re, hashlib
           from datetime import datetime, timedelta
 
           UT = "7eea3edcaed734bea9cbfc24409ed989"
@@ -25,14 +25,18 @@ jobs:
           EMQ = "https://push2.eastmoney.com"
           UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
+          def now_bj():
+              return datetime.now() + timedelta(hours=8)
+
           def fetch_json(url, referer="https://quote.eastmoney.com/"):
               req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": referer})
               with urllib.request.urlopen(req, timeout=20) as r:
                   return json.loads(r.read().decode("utf-8"))
 
           def resolve_date():
+              base = now_bj()
               for i in range(10):
-                  d = datetime.now() - timedelta(days=i)
+                  d = base - timedelta(days=i)
                   ymd = d.strftime("%Y%m%d")
                   try:
                       j = fetch_json(f"{EM}/getTopicZTPool?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fbt:asc&date={ymd}")
@@ -40,7 +44,7 @@ jobs:
                           return ymd
                   except Exception as e:
                       print(f"resolve {ymd} failed: {e}")
-              return datetime.now().strftime("%Y%m%d")
+              return base.strftime("%Y%m%d")
 
           def fetch_pool(kind, date):
               endpoint = {"zt": "getTopicZTPool", "zb": "getTopicZBPool", "dt": "getTopicDTPool"}[kind]
@@ -66,13 +70,97 @@ jobs:
                   print(f"fetch index failed: {e}")
                   return []
 
-          def fetch_concept_pct():
+          GENERIC_KEYWORDS = (
+              "融资融券", "深股通", "沪股通", "标普", "标准普尔", "富时", "MSCI", "转债",
+              "预盈", "预亏", "预增", "预减", "重仓", "持股", "股通", "昨日",
+              "中证", "上证", "深成", "创业板综", "次新股", "低价股", "百元股", "破净",
+              "ST", "AH", "AB", "GDR", "壳资源", "国企改革", "央国企", "专精特新",
+              "小巨人", "独角兽", "瞪羚", "隐形冠军", "行业龙头", "机构调研",
+              "北向", "陆股通", "深港通", "沪港通", "可转债", "高价股",
+              "小盘股", "中盘股", "大盘股", "微盘股", "绩优股", "高送转", "送转",
+              "股权转让", "并购重组", "举牌", "创投", "参股", "证金", "汇金",
+              "养老金", "职业年金", "企业年金", "保险重仓", "信托重仓", "券商重仓",
+              "私募重仓", "游资重仓", "QFII", "社保重仓", "基金重仓", "机构重仓"
+          )
+
+          def is_generic(name):
+              if not name:
+                  return True
+              for kw in GENERIC_KEYWORDS:
+                  if kw in name:
+                      return True
+              return False
+
+          def fetch_concept_list():
               try:
-                  j = fetch_json(f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3")
-                  return {x.get("f14"): x.get("f3") for x in j.get("data", {}).get("diff", []) if x.get("f14")}
+                  url = f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3"
+                  j = fetch_json(url)
+                  diff = j.get("data", {}).get("diff") or []
+                  raw = [{"code": x.get("f12"), "name": x.get("f14"), "pct": x.get("f3")}
+                         for x in diff if x.get("f12") and x.get("f14")]
+                  out = [c for c in raw if not is_generic(c["name"])]
+                  print(f"concept list: {len(out)} (raw {len(raw)})")
+                  return out
               except Exception as e:
-                  print(f"fetch concept_pct failed: {e}")
-                  return {}
+                  print(f"concept list failed: {e}")
+                  return []
+
+          def fetch_concept_map(concepts, today):
+              cache_file = "docs/concept_map.json"
+              valid_names = {c["name"] for c in concepts}
+              cached = None
+              if os.path.exists(cache_file):
+                  try:
+                      with open(cache_file, "r", encoding="utf-8") as f:
+                          cached = json.load(f)
+                  except Exception:
+                      cached = None
+
+              if cached and cached.get("updated") and cached.get("map"):
+                  try:
+                      upd = datetime.strptime(cached["updated"], "%Y%m%d")
+                      cur = datetime.strptime(today, "%Y%m%d")
+                      if (cur - upd).days < 7:
+                          filtered = {}
+                          for sc, names in cached["map"].items():
+                              lst = [n for n in names if n in valid_names and not is_generic(n)]
+                              if lst:
+                                  filtered[sc] = lst
+                          if len(filtered) >= 100:
+                              print(f"concept map cache hit: updated={cached['updated']} stocks={len(filtered)}")
+                              return filtered
+                  except Exception:
+                      pass
+
+              mapping = {}
+              total = len(concepts)
+              for idx, c in enumerate(concepts):
+                  code = c["code"]
+                  name = c["name"]
+                  try:
+                      url = f"{EMQ}/api/qt/clist/get?pn=1&pz=500&po=1&np=1&fltt=2&invt=2&fid=f3&fs=b:{code}&fields=f12,f14"
+                      j = fetch_json(url)
+                      diff = j.get("data", {}).get("diff") or []
+                      for s in diff:
+                          sc = str(s.get("f12") or "").zfill(6)
+                          if sc:
+                              lst = mapping.setdefault(sc, [])
+                              if name not in lst:
+                                  lst.append(name)
+                  except Exception as e:
+                      if idx < 5:
+                          print(f"concept {code} {name} failed: {e}")
+                  if idx % 50 == 0:
+                      print(f"concept map progress {idx}/{total}")
+                  time.sleep(0.03)
+
+              print(f"concept map built: {len(mapping)} stocks from {total} concepts")
+              try:
+                  with open(cache_file, "w", encoding="utf-8") as f:
+                      json.dump({"updated": today, "map": mapping}, f, ensure_ascii=False)
+              except Exception as e:
+                  print(f"save concept map failed: {e}")
+              return mapping
 
           def fetch_ths_reasons(date):
               try:
@@ -80,11 +168,15 @@ jobs:
                   req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": "https://data.10jqka.com.cn/"})
                   with urllib.request.urlopen(req, timeout=15) as r:
                       j = json.loads(r.read().decode("utf-8"))
+                  info = j.get("data", {}).get("info")
+                  if not info:
+                      print(f"ths empty, top_keys={list(j.keys())}, data_keys={list((j.get('data') or {}).keys())}")
+                      return {}
                   out = {}
-                  for x in (j.get("data", {}).get("info") or []):
+                  for x in info:
                       code = str(x.get("code") or "").zfill(6)
                       reason = str(x.get("reason_type") or "")
-                      info = str(x.get("reason_info") or "")
+                      reason_info = str(x.get("reason_info") or "")
                       raw = x.get("concept") or []
                       clist = []
                       if isinstance(raw, str):
@@ -97,34 +189,122 @@ jobs:
                                   n = c.get("name") or c.get("concept_name") or ""
                                   if n:
                                       clist.append(str(n).strip())
-                      if reason:
-                          for p in re.split(r'[;；+,，、\s]+', reason):
-                              p = p.strip()
-                              if p and p not in clist:
-                                  clist.append(p)
-                      out[code] = {"reason": reason, "info": info, "concepts": clist}
+                      out[code] = {"reason": reason, "info": reason_info, "concepts": clist}
                   print(f"ths reasons: {len(out)} stocks")
                   return out
               except Exception as e:
                   print(f"ths failed: {e}")
                   return {}
 
-          def extract_from_text(text, concept_names):
-              if not text:
-                  return []
-              hit = []
-              for c in concept_names:
-                  if c and len(c) >= 2 and c in text:
-                      hit.append(c)
-              return hit
+          def find_stock_list(obj):
+              if isinstance(obj, list):
+                  if obj and isinstance(obj[0], dict):
+                      keys = ("secu_code", "code", "stock_code", "symbol")
+                      if any(k in obj[0] for k in keys):
+                          return obj
+                  for item in obj:
+                      res = find_stock_list(item)
+                      if res:
+                          return res
+              elif isinstance(obj, dict):
+                  for key in ("list", "data", "stock_list", "items", "pool", "info"):
+                      if key in obj:
+                          res = find_stock_list(obj[key])
+                          if res:
+                              return res
+                  for v in obj.values():
+                      if isinstance(v, (list, dict)):
+                          res = find_stock_list(v)
+                          if res:
+                              return res
+              return None
+
+          def split_concepts(raw):
+              out = []
+              if isinstance(raw, str):
+                  out = [c.strip() for c in re.split(r'[;；+,，、\s]+', raw) if c.strip()]
+              elif isinstance(raw, list):
+                  for c in raw:
+                      if isinstance(c, str) and c.strip():
+                          out.append(c.strip())
+                      elif isinstance(c, dict):
+                          n = c.get("name") or c.get("concept_name") or c.get("title") or ""
+                          if n:
+                              out.append(str(n).strip())
+              return out
+
+          def parse_cls_pool(j):
+              root = j.get("data") if isinstance(j, dict) else j
+              items = find_stock_list(root) or []
+              out = {}
+              for x in items:
+                  if not isinstance(x, dict):
+                      continue
+                  raw_code = str(x.get("secu_code") or x.get("code") or x.get("stock_code") or x.get("symbol") or "")
+                  code_digits = re.sub(r'[^0-9]', '', raw_code)
+                  if len(code_digits) > 6:
+                      code_digits = code_digits[-6:]
+                  if len(code_digits) < 6:
+                      code_digits = code_digits.zfill(6)
+                  if len(code_digits) != 6:
+                      continue
+                  parts = []
+                  for key in ("up_reason", "reason", "explain", "reason_info", "cause", "summary"):
+                      v = x.get(key)
+                      if v:
+                          sv = str(v).strip()
+                          if sv and sv not in parts:
+                              parts.append(sv)
+                  reason = "；".join(parts)
+                  concepts = []
+                  for key in ("concept", "concepts", "industry", "plate", "theme"):
+                      v = x.get(key)
+                      if v:
+                          for c in split_concepts(v):
+                              if c and c not in concepts:
+                                  concepts.append(c)
+                  out[code_digits] = {"reason": reason, "concepts": concepts}
+              return out
+
+          def fetch_cls_reasons(date):
+              try:
+                  ymd_dash = f"{date[:4]}-{date[4:6]}-{date[6:8]}"
+                  params = {
+                      "app": "CailianpressWeb",
+                      "os": "web",
+                      "sv": "8.4.6",
+                      "sign_type": "md5",
+                      "date": ymd_dash,
+                      "page": "0",
+                      "rn": "200",
+                  }
+                  query = "&".join(f"{k}={params[k]}" for k in sorted(params.keys()))
+                  sha1 = hashlib.sha1(query.encode("utf-8")).hexdigest()
+                  params["sign"] = hashlib.md5(sha1.encode("utf-8")).hexdigest()
+                  url = "https://x-quote.cls.cn/quote/stock/zt_pool?" + urllib.parse.urlencode(params)
+                  req = urllib.request.Request(url, headers={
+                      "User-Agent": UA,
+                      "Referer": "https://www.cls.cn/",
+                      "Accept": "application/json"
+                  })
+                  with urllib.request.urlopen(req, timeout=15) as r:
+                      j = json.loads(r.read().decode("utf-8"))
+                  out = parse_cls_pool(j)
+                  print(f"cls reasons: {len(out)} stocks")
+                  return out
+              except Exception as e:
+                  print(f"cls failed: {e}")
+                  return {}
 
           date = resolve_date()
           zt_raw = fetch_pool("zt", date)
           zb_raw = fetch_pool("zb", date)
           dt_raw = fetch_pool("dt", date)
           idx = fetch_index()
-          concept_pct = fetch_concept_pct()
-          all_concepts = list(concept_pct.keys())
+          concept_list = fetch_concept_list()
+          concept_pct = {c["name"]: c["pct"] for c in concept_list}
+          concept_map = fetch_concept_map(concept_list, date)
+          cls_map = fetch_cls_reasons(date)
           ths_map = fetch_ths_reasons(date)
 
           def norm_code(x):
@@ -147,33 +327,23 @@ jobs:
               is_yizi = fbt_i > 0 and fbt_i <= 93000 and (lbt_i == 0 or lbt_i == fbt_i)
 
               hybk = x.get("hybk") or x.get("zqmc") or "其他"
+              cls = cls_map.get(code, {})
               ths = ths_map.get(code, {})
-              concept_names = []
-              seen = set()
 
-              for c in (ths.get("concepts") or []):
-                  if c and c not in seen:
-                      concept_names.append(c)
-                      seen.add(c)
-
-              if len(concept_names) < 3 and ths.get("info"):
-                  for c in extract_from_text(ths["info"], all_concepts):
-                      if c not in seen:
-                          concept_names.append(c)
-                          seen.add(c)
-
-              if len(concept_names) < 3 and ths.get("reason"):
-                  for c in extract_from_text(ths["reason"], all_concepts):
-                      if c not in seen:
-                          concept_names.append(c)
-                          seen.add(c)
-
-              if hybk and hybk not in seen:
-                  concept_names.append(hybk)
-                  seen.add(hybk)
+              raw_concepts = []
+              for source in (concept_map.get(code, []), cls.get("concepts", []), ths.get("concepts", [])):
+                  for c in source:
+                      if c and not is_generic(c) and c not in raw_concepts:
+                          raw_concepts.append(c)
+              if not raw_concepts:
+                  raw_concepts = [hybk]
 
               concepts = []
-              for name in concept_names:
+              seen = set()
+              for name in raw_concepts:
+                  if not name or name in seen:
+                      continue
+                  seen.add(name)
                   pct = concept_pct.get(name)
                   if pct is None:
                       alt = name.replace("概念", "").strip()
@@ -184,15 +354,40 @@ jobs:
                   concepts.append({"name": name, "pct": pct})
 
               concepts.sort(key=lambda z: (z["pct"] is not None, z["pct"] if z["pct"] is not None else -1e9), reverse=True)
+              concepts = concepts[:12]
 
-              reason_text = ths.get("reason") or ths.get("info") or ""
-              if not reason_text and concepts:
-                  reason_text = "、".join([c["name"] for c in concepts[:3]])
+              reason_parts = []
+              reason_sources = []
+              if cls.get("reason"):
+                  reason_parts.append(cls["reason"])
+                  reason_sources.append("财联社")
+              if ths.get("reason") or ths.get("info"):
+                  t = ths.get("reason") or ths.get("info")
+                  if t:
+                      reason_parts.append(str(t))
+                      reason_sources.append("同花顺")
+              uniq_parts = []
+              for p in reason_parts:
+                  p = str(p).strip()
+                  if p and p not in uniq_parts:
+                      uniq_parts.append(p)
+
+              if uniq_parts:
+                  reason_text = "；".join(uniq_parts)
+                  reason_source = "/".join(reason_sources)
+              else:
+                  if concepts:
+                      reason_text = "所属概念：" + "、".join([c["name"] for c in concepts[:4]])
+                  else:
+                      reason_text = "暂无可靠归因"
+                  reason_source = "东方财富概念板块"
+
               price = x.get("p") or 0
               amount = x.get("amount") or 0
               vol = x.get("vol")
               if vol is None and price:
                   vol = round(amount / price / 100, 2)
+
               return {
                   "code": code,
                   "name": x.get("n") or "",
@@ -208,7 +403,7 @@ jobs:
                   "sector": hybk,
                   "concepts": concepts,
                   "reason": reason_text,
-                  "reason_source": "同花顺/东方财富" if ths_map.get(code) else "东方财富行业归类",
+                  "reason_source": reason_source,
                   "status": status,
                   "isYizi": is_yizi
               }
@@ -253,19 +448,6 @@ jobs:
                   history = []
 
           hist_by_date = {h["date"]: h for h in history if h.get("date")}
-          if len(hist_by_date) < 30:
-              for i in range(1, 75):
-                  d = datetime.now() - timedelta(days=i)
-                  ymd = d.strftime("%Y%m%d")
-                  if ymd in hist_by_date or d.weekday() >= 5:
-                      continue
-                  p = fetch_pool("zt", ymd)
-                  if p:
-                      mx = max((z.get("lbc") or 1 for z in p), default=0)
-                      hist_by_date[ymd] = {"date": ymd, "maxLbc": mx, "totalAmount": 0}
-                  if len(hist_by_date) >= 35:
-                      break
-
           total_amt = 0
           for x in idx:
               if x["code"] in ("000001", "399106"):
@@ -310,12 +492,15 @@ jobs:
               json.dump(snap, f, ensure_ascii=False)
           with open("docs/history.json", "w", encoding="utf-8") as f:
               json.dump(history, f, ensure_ascii=False)
-          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)} yizi={len(snap['stats']['yizi'])}")
+          if not os.path.exists("docs/concept_map.json"):
+              with open("docs/concept_map.json", "w", encoding="utf-8") as f:
+                  json.dump({"updated": date, "map": {}}, f, ensure_ascii=False)
+          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)} yizi={len(snap['stats']['yizi'])} concepts_used={sum(1 for s in zt if len(s['concepts'])>1)}")
           PYEOF
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data.json docs/history.json
+          git add docs/data.json docs/history.json docs/concept_map.json
           git diff --cached --quiet || git commit -m "Update data $(date -u +%Y%m%d-%H%M)"
           git push
