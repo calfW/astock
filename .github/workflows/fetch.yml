@@ -29,7 +29,13 @@ jobs:
           def now_bj():
               return datetime.now() + timedelta(hours=8)
 
-          def fetch_json(url, referer="https://quote.eastmoney.com/", retries=2):
+          def to_float(v):
+              try:
+                  return float(v)
+              except Exception:
+                  return None
+
+          def fetch_json(url, referer="https://quote.eastmoney.com/", retries=3):
               last_err = None
               for attempt in range(retries):
                   try:
@@ -42,7 +48,7 @@ jobs:
                           return json.loads(r.read().decode("utf-8"))
                   except Exception as e:
                       last_err = e
-                      time.sleep(0.3)
+                      time.sleep(0.35)
               raise last_err
 
           def resolve_date():
@@ -83,15 +89,15 @@ jobs:
                   return []
 
           GENERIC_KEYWORDS = (
-              "最近多板", "昨日", "涨停", "连板", "炸板", "触板", "首板", "打板", "一字",
-              "强势", "活跃", "换手", "微盘", "小盘", "中盘", "大盘", "百元", "低价", "破净",
-              "次新", "新股", "预盈", "预亏", "预增", "预减", "扭亏", "减亏", "增亏", "续亏",
-              "业绩", "中报", "年报", "季报", "高送转", "送转", "填权", "除权", "分红",
-              "回购", "增持", "减持", "员工持股", "股权激励", "定增", "配股",
+              "最近多板", "昨日", "涨停", "连板", "炸板", "触板", "打板", "一字",
               "融资融券", "深股通", "沪股通", "陆股通", "北向", "深港通", "沪港通",
               "标准普尔", "富时", "MSCI", "中证", "上证", "深证", "成分", "指数", "标的",
               "重仓", "持股", "股通", "证金", "汇金", "社保", "养老金", "QFII", "信托",
               "券商", "游资", "私募", "基金", "机构", "转债", "可转债", "壳资源",
+              "ST", "次新", "新股", "微盘", "小盘", "中盘", "大盘", "百元", "低价", "破净", "破发",
+              "预盈", "预亏", "预增", "预减", "扭亏", "减亏", "增亏", "续亏",
+              "业绩", "中报", "年报", "季报", "高送转", "送转", "填权", "除权", "分红",
+              "回购", "增持", "减持", "员工持股", "股权激励", "定增", "配股",
               "国企改革", "央国企", "专精特新", "小巨人", "独角兽", "瞪羚", "隐形冠军",
               "行业龙头", "注册制", "科创板", "创业板", "AH", "AB", "GDR", "B股", "H股"
           )
@@ -104,20 +110,29 @@ jobs:
                       return True
               return False
 
-          def fetch_board_pct():
-              out = {}
-              for fs in ("m:90+t:3", "m:90+t:2"):
+          def fetch_board_list(fs):
+              out = []
+              pn = 1
+              pz = 100
+              while pn <= 15:
                   try:
-                      url = f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs={fs}&fields=f12,f14,f3"
-                      j = fetch_json(url)
-                      diff = j.get("data", {}).get("diff") or []
-                      for x in diff:
-                          name = x.get("f14")
-                          if name:
-                              out[name] = x.get("f3")
+                      url = f"{EMQ}/api/qt/clist/get?pn={pn}&pz={pz}&po=1&np=1&fltt=2&invt=2&fid=f3&fs={fs}&fields=f12,f14,f3"
+                      j = fetch_json(url, retries=2)
+                      data = j.get("data") or {}
+                      diff = data.get("diff") or []
+                      if isinstance(diff, dict):
+                          diff = list(diff.values())
+                      if not diff:
+                          break
+                      out.extend(diff)
+                      total = data.get("total") or 0
+                      if pn * pz >= total or len(diff) < pz:
+                          break
+                      pn += 1
+                      time.sleep(0.04)
                   except Exception as e:
-                      print(f"board pct {fs} failed: {e}")
-              print(f"board pct: {len(out)}")
+                      print(f"board list {fs} pn={pn} failed: {e}")
+                      break
               return out
 
           def match_pct(name, pct_map):
@@ -131,19 +146,24 @@ jobs:
                       return v
               return None
 
-          def fetch_concept_list():
-              try:
-                  url = f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3"
-                  j = fetch_json(url)
-                  diff = j.get("data", {}).get("diff") or []
-                  raw = [{"code": x.get("f12"), "name": x.get("f14"), "pct": x.get("f3")}
-                         for x in diff if x.get("f12") and x.get("f14")]
-                  out = [c for c in raw if not is_generic(c["name"])]
-                  print(f"concept list: {len(out)} (raw {len(raw)})")
-                  return out
-              except Exception as e:
-                  print(f"concept list failed: {e}")
-                  return []
+          def fetch_board_data():
+              raw_concepts = fetch_board_list("m:90+t:3")
+              raw_industries = fetch_board_list("m:90+t:2")
+              pct_map = {}
+              for x in raw_concepts + raw_industries:
+                  n = x.get("f14")
+                  if n:
+                      pct_map[n] = to_float(x.get("f3"))
+              concepts = []
+              seen = set()
+              for x in raw_concepts:
+                  code = x.get("f12")
+                  name = x.get("f14")
+                  if code and name and not is_generic(name) and name not in seen:
+                      seen.add(name)
+                      concepts.append({"code": code, "name": name, "pct": to_float(x.get("f3"))})
+              print(f"board pct: {len(pct_map)}, concepts: {len(concepts)}, raw_concepts={len(raw_concepts)}, raw_industries={len(raw_industries)}")
+              return pct_map, concepts
 
           def build_concept_map_parallel(concepts):
               mapping = {}
@@ -152,11 +172,13 @@ jobs:
                   name = c["name"]
                   codes = []
                   try:
-                      for pn in (1, 2):
-                          url = f"{EMQ}/api/qt/clist/get?pn={pn}&pz=500&po=1&np=1&fltt=2&invt=2&fid=f3&fs=b:{code}&fields=f12,f14"
-                          j = fetch_json(url, retries=1)
+                      for pn in range(1, 11):
+                          url = f"{EMQ}/api/qt/clist/get?pn={pn}&pz=100&po=1&np=1&fltt=2&invt=2&fid=f3&fs=b:{code}&fields=f12,f14"
+                          j = fetch_json(url, retries=2)
                           data = j.get("data") or {}
                           diff = data.get("diff") or []
+                          if isinstance(diff, dict):
+                              diff = list(diff.values())
                           if not diff:
                               break
                           for s in diff:
@@ -164,13 +186,14 @@ jobs:
                               if len(sc) == 6:
                                   codes.append(sc)
                           total = data.get("total") or 0
-                          if pn * 500 >= total:
+                          if pn * 100 >= total or len(diff) < 100:
                               break
+                          time.sleep(0.03)
                   except Exception:
                       pass
                   return name, codes
 
-              with ThreadPoolExecutor(max_workers=10) as ex:
+              with ThreadPoolExecutor(max_workers=6) as ex:
                   futs = [ex.submit(fetch_board_stocks, c) for c in concepts]
                   done = 0
                   for fut in as_completed(futs):
@@ -199,10 +222,10 @@ jobs:
                   except Exception:
                       cached = None
 
-              if (cached and cached.get("version") == 2
+              if (cached and cached.get("version") == 3
                       and cached.get("updated") == today
                       and isinstance(cached.get("map"), dict)
-                      and len(cached["map"]) > 1000):
+                      and len(cached["map"]) > 1500):
                   mapping = cached["map"]
                   print(f"concept map cache hit: {len(mapping)} stocks")
                   return mapping
@@ -217,7 +240,7 @@ jobs:
               print(f"concept map built: {len(cleaned)} stocks")
               try:
                   with open(cache_file, "w", encoding="utf-8") as f:
-                      json.dump({"version": 2, "updated": today, "map": cleaned}, f, ensure_ascii=False)
+                      json.dump({"version": 3, "updated": today, "map": cleaned}, f, ensure_ascii=False)
               except Exception as e:
                   print(f"save concept map failed: {e}")
               return cleaned
@@ -313,7 +336,7 @@ jobs:
                       "Referer": "https://www.cls.cn/",
                       "Accept": "application/json"
                   })
-                  with urllib.request.urlopen(req, timeout=15) as r:
+                  with urllib.request.urlopen(req, timeout=8) as r:
                       j = json.loads(r.read().decode("utf-8"))
                   out = parse_cls_pool(j)
                   print(f"cls reasons: {len(out)} stocks")
@@ -326,7 +349,7 @@ jobs:
               try:
                   url = f"https://data.10jqka.com.cn/dataapi/limit_up/limit_up_pool?page=1&limit=200&field=199112,10,9001,330323,330324,330325,9002,330329,133971,133970,1968584,3475914,9003,9004&filter=HS,GEM2STAR&order_field=330324&order_type=0&date={date}"
                   req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": "https://data.10jqka.com.cn/"})
-                  with urllib.request.urlopen(req, timeout=15) as r:
+                  with urllib.request.urlopen(req, timeout=8) as r:
                       j = json.loads(r.read().decode("utf-8"))
                   info = j.get("data", {}).get("info")
                   if not info:
@@ -350,8 +373,7 @@ jobs:
           zb_raw = fetch_pool("zb", date)
           dt_raw = fetch_pool("dt", date)
           idx = fetch_index()
-          board_pct = fetch_board_pct()
-          concept_list = fetch_concept_list()
+          board_pct, concept_list = fetch_board_data()
           concept_map = load_or_build_concept_map(concept_list, date)
           cls_map = fetch_cls_reasons(date)
           ths_map = fetch_ths_reasons(date)
@@ -384,7 +406,9 @@ jobs:
                   for c in source:
                       if c and not is_generic(c) and c not in raw_concepts:
                           raw_concepts.append(c)
-              if not raw_concepts and hybk and not is_generic(hybk):
+              if hybk and not is_generic(hybk) and hybk not in raw_concepts:
+                  raw_concepts.append(hybk)
+              if not raw_concepts:
                   raw_concepts = [hybk]
 
               concepts = []
@@ -396,8 +420,11 @@ jobs:
                   pct = match_pct(name, board_pct)
                   concepts.append({"name": name, "pct": pct})
 
-              concepts.sort(key=lambda z: (z["pct"] is not None, z["pct"] if z["pct"] is not None else -1e9), reverse=True)
-              concepts = concepts[:10]
+              concepts.sort(
+                  key=lambda z: (0 if z["pct"] is None else 1, z["pct"] if z["pct"] is not None else -9999.0),
+                  reverse=True
+              )
+              concepts = concepts[:15]
 
               reason_parts = []
               reason_sources = []
@@ -418,12 +445,18 @@ jobs:
               if uniq_parts:
                   reason_text = "；".join(uniq_parts)
                   reason_source = "/".join(reason_sources)
+              elif concepts:
+                  top_parts = []
+                  for c in concepts[:4]:
+                      if c["pct"] is not None:
+                          top_parts.append(f"{c['name']}({c['pct']:+.2f}%)")
+                      else:
+                          top_parts.append(c["name"])
+                  reason_text = "题材归类：" + "、".join(top_parts)
+                  reason_source = "东方财富概念/行业板块"
               else:
-                  if concepts:
-                      reason_text = "暂无平台涨停归因；关联题材：" + "、".join([c["name"] for c in concepts[:4]])
-                  else:
-                      reason_text = "暂无可靠归因"
-                  reason_source = "东方财富概念板块"
+                  reason_text = "暂无可靠归因"
+                  reason_source = "—"
 
               price = x.get("p") or 0
               amount = x.get("amount") or 0
@@ -479,7 +512,7 @@ jobs:
           for s in zt:
               for c in s["concepts"]:
                   sector_count[c["name"]] = sector_count.get(c["name"], 0) + 1
-          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -(match_pct(x[0], board_pct) or 0)))[:20]
+          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -(match_pct(x[0], board_pct) or -999)))[:20]
 
           hist_file = "docs/history.json"
           history = []
@@ -515,7 +548,6 @@ jobs:
 
           total_zt_zb = len(zt) + len(zb)
           seal_rate = (len(zt) / total_zt_zb * 100) if total_zt_zb else 0
-
           avg_concepts = round(sum(len(s["concepts"]) for s in zt) / max(1, len(zt)), 2)
 
           snap = {
