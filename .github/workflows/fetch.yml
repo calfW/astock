@@ -43,10 +43,14 @@ jobs:
               return datetime.now().strftime("%Y%m%d")
 
           def fetch_pool(kind, date):
-              mapping = {"zt": "getTopicZTPool", "zb": "getTopicZBPool", "dt": "getTopicDTPool"}
+              endpoint = {"zt": "getTopicZTPool", "zb": "getTopicZBPool", "dt": "getTopicDTPool"}[kind]
+              sort_key = "fund:asc" if kind == "dt" else "fbt:asc"
               try:
-                  j = fetch_json(f"{EM}/{mapping[kind]}?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=fbt:asc&date={date}")
-                  return j.get("data", {}).get("pool") or []
+                  url = f"{EM}/{endpoint}?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort={sort_key}&date={date}"
+                  j = fetch_json(url)
+                  pool = j.get("data", {}).get("pool") or []
+                  print(f"pool {kind} {date}: {len(pool)}")
+                  return pool
               except Exception as e:
                   print(f"fetch {kind} {date} failed: {e}")
                   return []
@@ -64,10 +68,10 @@ jobs:
 
           def fetch_concept_pct():
               try:
-                  j = fetch_json(f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3", "https://quote.eastmoney.com/")
+                  j = fetch_json(f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3")
                   return {x.get("f14"): x.get("f3") for x in j.get("data", {}).get("diff", []) if x.get("f14")}
               except Exception as e:
-                  print(f"fetch concepts failed: {e}")
+                  print(f"fetch concept_pct failed: {e}")
                   return {}
 
           def fetch_ths_reasons(date):
@@ -93,8 +97,11 @@ jobs:
                                   n = c.get("name") or c.get("concept_name") or ""
                                   if n:
                                       clist.append(str(n).strip())
-                      if not clist and reason:
-                          clist = [p.strip() for p in re.split(r'[;；+,，、]', reason) if p.strip()]
+                      if reason:
+                          for p in re.split(r'[;；+,，、\s]+', reason):
+                              p = p.strip()
+                              if p and p not in clist:
+                                  clist.append(p)
                       out[code] = {"reason": reason, "info": info, "concepts": clist}
                   print(f"ths reasons: {len(out)} stocks")
                   return out
@@ -102,41 +109,82 @@ jobs:
                   print(f"ths failed: {e}")
                   return {}
 
+          def extract_from_text(text, concept_names):
+              if not text:
+                  return []
+              hit = []
+              for c in concept_names:
+                  if c and len(c) >= 2 and c in text:
+                      hit.append(c)
+              return hit
+
           date = resolve_date()
           zt_raw = fetch_pool("zt", date)
           zb_raw = fetch_pool("zb", date)
           dt_raw = fetch_pool("dt", date)
           idx = fetch_index()
           concept_pct = fetch_concept_pct()
+          all_concepts = list(concept_pct.keys())
           ths_map = fetch_ths_reasons(date)
 
           def norm_code(x):
               return str(x.get("c") or "").zfill(6)
 
+          def to_int(v):
+              try:
+                  return int(v)
+              except Exception:
+                  return 0
+
           def build_stock(x, status):
               code = norm_code(x)
-              fbt = str(x.get("fbt") or "")
-              lbt = str(x.get("lbt") or "")
+              fbt_raw = x.get("fbt")
+              lbt_raw = x.get("lbt")
+              fbt = str(fbt_raw or "")
+              lbt = str(lbt_raw or "")
+              fbt_i = to_int(fbt_raw)
+              lbt_i = to_int(lbt_raw)
+              is_yizi = fbt_i > 0 and fbt_i <= 93000 and (lbt_i == 0 or lbt_i == fbt_i)
+
               hybk = x.get("hybk") or x.get("zqmc") or "其他"
               ths = ths_map.get(code, {})
+              concept_names = []
+              seen = set()
+
+              for c in (ths.get("concepts") or []):
+                  if c and c not in seen:
+                      concept_names.append(c)
+                      seen.add(c)
+
+              if len(concept_names) < 3 and ths.get("info"):
+                  for c in extract_from_text(ths["info"], all_concepts):
+                      if c not in seen:
+                          concept_names.append(c)
+                          seen.add(c)
+
+              if len(concept_names) < 3 and ths.get("reason"):
+                  for c in extract_from_text(ths["reason"], all_concepts):
+                      if c not in seen:
+                          concept_names.append(c)
+                          seen.add(c)
+
+              if hybk and hybk not in seen:
+                  concept_names.append(hybk)
+                  seen.add(hybk)
+
               concepts = []
-              for name in (ths.get("concepts") or []):
-                  if not name:
-                      continue
+              for name in concept_names:
                   pct = concept_pct.get(name)
-                  if pct is None:
-                      pct = concept_pct.get(name + "概念")
                   if pct is None:
                       alt = name.replace("概念", "").strip()
                       if alt:
                           pct = concept_pct.get(alt)
-                  concepts.append({"name": name, "pct": pct})
-              if not concepts:
-                  pct = concept_pct.get(hybk)
                   if pct is None:
-                      pct = concept_pct.get(hybk + "概念")
-                  concepts = [{"name": hybk, "pct": pct}]
+                      pct = concept_pct.get(name + "概念")
+                  concepts.append({"name": name, "pct": pct})
+
               concepts.sort(key=lambda z: (z["pct"] is not None, z["pct"] if z["pct"] is not None else -1e9), reverse=True)
+
               reason_text = ths.get("reason") or ths.get("info") or ""
               if not reason_text and concepts:
                   reason_text = "、".join([c["name"] for c in concepts[:3]])
@@ -162,7 +210,7 @@ jobs:
                   "reason": reason_text,
                   "reason_source": "同花顺/东方财富" if ths_map.get(code) else "东方财富行业归类",
                   "status": status,
-                  "isYizi": fbt != "" and fbt <= "093000" and fbt == lbt
+                  "isYizi": is_yizi
               }
 
           zt_codes = set()
@@ -193,7 +241,7 @@ jobs:
           for s in zt:
               for c in s["concepts"]:
                   sector_count[c["name"]] = sector_count.get(c["name"], 0) + 1
-          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -(concept_pct.get(x[0]) or 0)))[:15]
+          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -(concept_pct.get(x[0]) or 0)))[:20]
 
           hist_file = "docs/history.json"
           history = []
@@ -262,7 +310,7 @@ jobs:
               json.dump(snap, f, ensure_ascii=False)
           with open("docs/history.json", "w", encoding="utf-8") as f:
               json.dump(history, f, ensure_ascii=False)
-          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)}")
+          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)} yizi={len(snap['stats']['yizi'])}")
           PYEOF
       - name: Commit data
         run: |
