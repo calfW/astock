@@ -6,11 +6,20 @@
 <title>A股短线监控</title>
 <style>
 :root{
-  --bg:#0c0d0f; --panel:#121316; --panel2:#17181c;
-  --border:#1e2024; --border2:#2a2c31;
-  --text:#e6e7ea; --text2:#9a9ca3; --text3:#5f6169;
-  --red:#f23645; --green:#089981; --amber:#f0a020;
+  --bg:#ffffff; --panel:#fafbfc; --panel2:#f2f3f5;
+  --border:#e4e6ea; --border2:#d4d7dd;
+  --text:#1a1b1e; --text2:#5f6368; --text3:#9aa0a6;
+  --red:#d92b2b; --green:#0a8f5b; --amber:#d97706; --blue:#2563eb;
+  --red-bg:rgba(217,43,43,.08); --green-bg:rgba(10,143,91,.08);
+  --red-text:#c02323; --green-text:#097a4e;
+}
+body[data-theme="dark"]{
+  --bg:#16171a; --panel:#1e1f23; --panel2:#26272c;
+  --border:#2a2c32; --border2:#373a40;
+  --text:#e6e7ea; --text2:#a0a3a8; --text3:#6b6f75;
+  --red:#f23645; --green:#089981; --amber:#f0a020; --blue:#4d8dff;
   --red-bg:rgba(242,54,69,.14); --green-bg:rgba(8,153,129,.14);
+  --red-text:#ff7a82; --green-text:#2dd4a8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -23,6 +32,8 @@ nav a{color:var(--text2);text-decoration:none;padding:6px 12px;border-radius:4px
 nav a:hover{color:var(--text)}
 nav a.active{color:var(--text);background:var(--panel2)}
 #status{margin-left:auto;font-size:11px;color:var(--text3);white-space:nowrap}
+#themeToggle{background:var(--panel2);border:1px solid var(--border2);color:var(--text2);padding:4px 9px;border-radius:4px;font-size:11px;cursor:pointer;outline:none}
+#themeToggle:hover{color:var(--text)}
 
 #indices{display:flex;border-bottom:1px solid var(--border);background:var(--panel);overflow-x:auto}
 #indices::-webkit-scrollbar{display:none}
@@ -31,7 +42,7 @@ nav a.active{color:var(--text);background:var(--panel2)}
 .idx .val{font-size:15px;font-weight:600}
 .idx .chg{font-size:11px}
 
-#overview{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr)) minmax(230px,1.6fr) minmax(200px,1.4fr);border-bottom:1px solid var(--border);background:var(--panel)}
+#overview{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr)) minmax(230px,1.6fr) minmax(240px,1.8fr);border-bottom:1px solid var(--border);background:var(--panel)}
 .stat{padding:12px 16px;border-right:1px solid var(--border);min-width:0}
 .stat:last-child{border-right:none}
 .stat .label{font-size:11px;color:var(--text2)}
@@ -44,9 +55,16 @@ nav a.active{color:var(--text);background:var(--panel2)}
 .ladder-row:hover{background:var(--panel2)}
 .ladder-row .k{width:34px;color:var(--text2);flex-shrink:0}
 .ladder-row .bar{flex:1;height:3px;background:var(--border2);border-radius:2px;overflow:hidden}
-.ladder-row .bar i{display:block;height:100%;background:var(--red);opacity:.75}
+.ladder-row .bar i{display:block;height:100%;background:var(--red);opacity:.7}
 .ladder-row .n{width:26px;text-align:right;color:var(--text2)}
-.sector-line{font-size:12px;margin-top:5px;line-height:1.7}
+
+.sector-rank{display:flex;flex-direction:column;gap:3px;margin-top:5px}
+.sector-row{display:flex;align-items:center;gap:7px;font-size:11.5px;cursor:default}
+.sector-row .ridx{width:14px;color:var(--text3);text-align:right;flex-shrink:0}
+.sector-row .rname{width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.sector-row .rbar{flex:1;height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
+.sector-row .rbar i{display:block;height:100%;background:var(--red);opacity:.65}
+.sector-row .rnum{width:26px;text-align:right;color:var(--text2);flex-shrink:0}
 
 #chartWrap{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--panel)}
 .chart-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -62,31 +80,32 @@ nav a.active{color:var(--text);background:var(--panel2)}
 
 .table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-thead th{position:sticky;top:0;z-index:5;background:#0e0f11;color:var(--text2);font-weight:500;font-size:11px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap}
+thead th{position:sticky;top:0;z-index:5;background:var(--panel2);color:var(--text2);font-weight:500;font-size:11px;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);cursor:pointer;user-select:none;white-space:nowrap}
 thead th:hover{color:var(--text)}
 tbody td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px;vertical-align:middle}
-tbody tr:hover{background:#121316}
+tbody tr:hover{background:var(--panel)}
 td.num,th.num{text-align:right}
 td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:var(--text2)}
 
 .tag{display:inline-block;font-size:10.5px;line-height:1;padding:2.5px 5.5px;border-radius:3px;font-weight:500;vertical-align:middle;margin-right:3px}
-.tag.lb{background:var(--red-bg);color:#ff7a82;border:1px solid rgba(242,54,69,.28)}
-.tag.zb{background:rgba(240,160,32,.12);color:#f0a020;border:1px solid rgba(240,160,32,.28)}
-.tag.yz{background:rgba(77,141,255,.12);color:#6ba6ff;border:1px solid rgba(77,141,255,.28)}
+.tag.lb{background:var(--red-bg);color:var(--red-text);border:1px solid rgba(217,43,43,.24)}
+.tag.zb{background:rgba(217,119,6,.1);color:var(--amber);border:1px solid rgba(217,119,6,.24)}
+.tag.yz{background:rgba(37,99,235,.1);color:var(--blue);border:1px solid rgba(37,99,235,.24)}
 .tag.sec{background:var(--panel2);color:var(--text2);border:1px solid var(--border2);font-weight:400;margin:1px 3px 1px 0;white-space:nowrap}
-.reason-cell{max-width:360px;white-space:normal;line-height:1.9;cursor:default}
+.reason-cell{max-width:380px;white-space:normal;line-height:1.9;cursor:default}
 
-#tooltip{position:fixed;pointer-events:none;background:#16171b;border:1px solid var(--border2);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.6;max-width:480px;max-height:80vh;overflow:auto;z-index:1000;display:none;color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.65)}
+#tooltip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.6;max-width:480px;max-height:80vh;overflow:auto;z-index:1000;display:none;color:var(--text);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 #tooltip .tip-sec + .tip-sec{margin-top:10px}
 #tooltip .tip-title{font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:500}
 #tooltip .tip-grid{display:flex;flex-wrap:wrap;gap:4px}
 #tooltip .tip-chip{display:inline-block;font-size:11.5px;padding:2px 7px;border-radius:3px;background:var(--panel2);border:1px solid var(--border2);color:var(--text2);white-space:nowrap}
-#tooltip .tip-chip-red{background:rgba(242,54,69,.14);border-color:rgba(242,54,69,.32);color:#ff8892}
-#tooltip .tip-chip-green{background:rgba(8,153,129,.14);border-color:rgba(8,153,129,.32);color:#4dd4b5}
+#tooltip .tip-chip-red{background:var(--red-bg);border-color:rgba(217,43,43,.32);color:var(--red-text)}
+#tooltip .tip-chip-green{background:var(--green-bg);border-color:rgba(10,143,91,.32);color:var(--green-text)}
 #tooltip .tip-row{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px}
 #tooltip .tip-idx{width:16px;color:var(--text3);text-align:right}
 #tooltip .tip-name{flex:1}
-#tooltip .tip-val{color:#ff7a82;font-variant-numeric:tabular-nums}
+#tooltip .tip-val{color:var(--red-text);font-variant-numeric:tabular-nums}
 
 #realtimePage{display:none;padding:14px 16px}
 .rt-head{display:flex;gap:32px;margin-bottom:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:6px;flex-wrap:wrap}
@@ -97,15 +116,15 @@ td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11
 .topic-h .meta{font-weight:400;color:var(--text3);font-size:11px}
 .stock-row{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border);align-items:center;flex-wrap:wrap}
 .stock-row:first-child{border-top:none}
-.stock-row:hover{background:#121316}
+.stock-row:hover{background:var(--bg)}
 .stock-row .left{display:flex;gap:9px;align-items:center;min-width:330px;flex:0 0 auto;flex-wrap:wrap}
 .stock-row .name{font-weight:600}
 .stock-row .code{font-family:"SF Mono",ui-monospace,monospace;font-size:11px;color:var(--text3)}
 .stock-row .right{flex:1;color:var(--text2);font-size:12px;line-height:1.65;min-width:220px}
 .badge{font-size:10.5px;padding:2px 6px;border-radius:3px;font-weight:500}
-.badge.sealed{background:var(--red-bg);color:#ff7a82;border:1px solid rgba(242,54,69,.28)}
-.badge.broken{background:rgba(240,160,32,.12);color:#f0a020;border:1px solid rgba(240,160,32,.28)}
-.badge.resealed{background:rgba(8,153,129,.12);color:#2dd4a8;border:1px solid rgba(8,153,129,.3)}
+.badge.sealed{background:var(--red-bg);color:var(--red-text);border:1px solid rgba(217,43,43,.28)}
+.badge.broken{background:rgba(217,119,6,.1);color:var(--amber);border:1px solid rgba(217,119,6,.28)}
+.badge.resealed{background:var(--green-bg);color:var(--green-text);border:1px solid rgba(10,143,91,.3)}
 
 @media(max-width:900px){
   #overview{grid-template-columns:repeat(2,1fr)}
@@ -122,7 +141,7 @@ td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11
 }
 </style>
 </head>
-<body>
+<body data-theme="light">
 <header>
   <h1>A股短线监控</h1>
   <nav>
@@ -130,6 +149,7 @@ td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11
     <a href="#realtime" data-page="realtime">实时涨停原因</a>
   </nav>
   <span id="status">加载中…</span>
+  <button id="themeToggle" onclick="toggleTheme()">深色</button>
 </header>
 
 <div id="overviewPage">
@@ -196,6 +216,25 @@ let SORT = { key: "lbc", dir: -1 };
 let CHART_EXPANDED = false;
 let TIP_MAP = {};
 let TIP_SEQ = 0;
+
+const cssVar = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+
+function initTheme() {
+  const saved = localStorage.getItem("theme");
+  document.body.dataset.theme = saved === "dark" ? "dark" : "light";
+  updateThemeBtn();
+}
+function toggleTheme() {
+  const cur = document.body.dataset.theme || "light";
+  document.body.dataset.theme = cur === "light" ? "dark" : "light";
+  localStorage.setItem("theme", document.body.dataset.theme);
+  updateThemeBtn();
+  if (SNAP) renderAll();
+}
+function updateThemeBtn() {
+  const btn = document.getElementById("themeToggle");
+  if (btn) btn.textContent = document.body.dataset.theme === "dark" ? "浅色" : "深色";
+}
 
 const fmtPct = v => (v > 0 ? "+" : "") + Number(v || 0).toFixed(2) + "%";
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "flat";
@@ -301,6 +340,9 @@ function renderOverview() {
   const ladderKeys = ["5+", "4", "3", "2", "1"];
   const ladderMax = Math.max(...ladderKeys.map(k => (s.ladder[k] || []).length), 1);
 
+  const topSectors = (s.topSectors || []).slice(0, 5);
+  const sectorMax = topSectors.length ? topSectors[0][1] : 1;
+
   document.getElementById("overview").innerHTML = `
     <div class="stat" data-tip-id="${tipZtDt}">
       <div class="label">涨停 / 跌停</div>
@@ -316,7 +358,7 @@ function renderOverview() {
     <div class="stat" data-tip-id="${tipYizi}">
       <div class="label">一字涨停</div>
       <div class="num">${s.yizi.length}</div>
-      <div class="sub">当日开盘即封板</div>
+      <div class="sub">开盘即封板</div>
     </div>
     <div class="stat">
       <div class="label">最高连板</div>
@@ -340,10 +382,17 @@ function renderOverview() {
     </div>
     <div class="stat" data-tip-id="${tipSectors}">
       <div class="label">涨停板块排名</div>
-      <div class="sector-line">${(s.topSectors || []).slice(0, 4).map(([k, v], i) =>
-        `<span style="color:${i === 0 ? 'var(--text)' : 'var(--text2)'}">${esc(k)}</span> <span style="color:var(--text3)">${v}</span>`
-      ).join(" &nbsp;·&nbsp; ") || "—"}</div>
-      <div class="sub">悬停查看完整排名</div>
+      <div class="sector-rank">
+        ${topSectors.map(([k, v], i) => {
+          const w = Math.max(6, (v / sectorMax) * 100);
+          return `<div class="sector-row">
+            <span class="ridx">${i + 1}</span>
+            <span class="rname">${esc(k)}</span>
+            <span class="rbar"><i style="width:${w}%"></i></span>
+            <span class="rnum">${v}</span>
+          </div>`;
+        }).join("") || `<span style="color:var(--text3);font-size:11.5px">—</span>`}
+      </div>
     </div>`;
 }
 
@@ -357,7 +406,7 @@ function renderChart() {
   svg.style.height = H + "px";
 
   if (!hist.length) {
-    svg.innerHTML = `<text x="8" y="${H / 2 + 4}" fill="#5f6169" font-size="12">暂无历史连板数据</text>`;
+    svg.innerHTML = `<text x="8" y="${H / 2 + 4}" fill="#9aa0a6" font-size="12">暂无历史连板数据</text>`;
     return;
   }
 
@@ -373,12 +422,17 @@ function renderChart() {
   const linePath = pts.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" ");
   const areaPath = linePath + ` L${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L${pts[0].x.toFixed(1)} ${H - padB} Z`;
 
+  const gridColor = cssVar("--border") || "#e4e6ea";
+  const textMuted = cssVar("--text2") || "#5f6368";
+  const text3 = cssVar("--text3") || "#9aa0a6";
+  const lineColor = cssVar("--red") || "#d92b2b";
+
   let grid = "";
   if (CHART_EXPANDED) {
     for (let v = 1; v <= maxV; v++) {
       const y = scaleY(v);
-      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1a1b1f" stroke-width="1"/>
-               <text x="4" y="${y + 3}" fill="#5f6169" font-size="9">${v}</text>`;
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridColor}" stroke-width="1"/>
+               <text x="4" y="${y + 3}" fill="${text3}" font-size="9">${v}</text>`;
     }
   }
 
@@ -395,25 +449,26 @@ function renderChart() {
 
   let nodes = "";
   pts.forEach((p, i) => {
-    const tipId = regTip(tipSection(`${p.d.slice(0,4)}-${p.d.slice(4,6)}-${p.d.slice(6,8)}`, `<div style="font-size:13px;color:#ff7a82;font-weight:600">最高连板 ${p.v} 板</div>`));
+    const tipId = regTip(tipSection(`${p.d.slice(0,4)}-${p.d.slice(4,6)}-${p.d.slice(6,8)}`, `<div style="font-size:13px;color:var(--red-text);font-weight:600">最高连板 ${p.v} 板</div>`));
     const showLabel = labelIdx.has(i);
     const labelY = Math.max(11, p.y - 7);
     nodes += `
-      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.4 : 2.6}" fill="#0c0d0f" stroke="#f23645" stroke-width="1.6" data-tip-id="${tipId}"></circle>
-      ${showLabel ? `<text x="${p.x}" y="${labelY}" text-anchor="middle" fill="${i === maxIdx ? '#ff7a82' : '#9a9ca3'}" font-size="${CHART_EXPANDED ? 10 : 9}" font-weight="${i === maxIdx ? 600 : 400}">${p.v}</text>` : ""}
+      <circle cx="${p.x}" cy="${p.y}" r="${CHART_EXPANDED ? 3.4 : 2.6}" fill="${cssVar('--bg')}" stroke="${lineColor}" stroke-width="1.6" data-tip-id="${tipId}"></circle>
+      ${showLabel ? `<text x="${p.x}" y="${labelY}" text-anchor="middle" fill="${i === maxIdx ? lineColor : textMuted}" font-size="${CHART_EXPANDED ? 10 : 9}" font-weight="${i === maxIdx ? 600 : 400}">${p.v}</text>` : ""}
     `;
   });
 
+  const gradId = "grad" + Date.now();
   svg.innerHTML = `
     <defs>
-      <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#f23645" stop-opacity=".28"/>
-        <stop offset="100%" stop-color="#f23645" stop-opacity="0"/>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${lineColor}" stop-opacity=".22"/>
+        <stop offset="100%" stop-color="${lineColor}" stop-opacity="0"/>
       </linearGradient>
     </defs>
     ${grid}
-    <path d="${areaPath}" fill="url(#grad)"/>
-    <path d="${linePath}" fill="none" stroke="#f23645" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="${areaPath}" fill="url(#${gradId})"/>
+    <path d="${linePath}" fill="none" stroke="${lineColor}" stroke-width="1.7" stroke-linejoin="round"/>
     ${nodes}
   `;
 }
@@ -468,7 +523,7 @@ function renderTable() {
         <td class="num">${fmtAmt(s.ltsz)}</td>
         <td class="reason-cell" data-tip-id="${tipId}">
           ${top3.map(c => {
-            const pctColor = c.pct == null ? 'var(--text3)' : c.pct > 0 ? '#ff7a82' : c.pct < 0 ? '#4dd4b5' : 'var(--text2)';
+            const pctColor = c.pct == null ? 'var(--text3)' : c.pct > 0 ? 'var(--red-text)' : c.pct < 0 ? 'var(--green-text)' : 'var(--text2)';
             return `<span class="tag sec">${esc(c.name)}${c.pct != null ? ` <span style="color:${pctColor}">${fmtPct(c.pct)}</span>` : ''}</span>`;
           }).join("") || `<span style="color:var(--text3)">暂无可靠归因</span>`}
         </td>
@@ -594,6 +649,7 @@ document.addEventListener("click", e => {
   else closeTip();
 });
 
+initTheme();
 load();
 setInterval(load, 60000);
 </script>
