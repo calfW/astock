@@ -231,7 +231,7 @@ td.code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11
   margin:1px 3px 1px 0;
   white-space:nowrap;
 }
-.reason-cell{max-width:380px;white-space:normal;line-height:1.9;cursor:default}
+.reason-cell{max-width:420px;white-space:normal;line-height:1.9;cursor:default}
 
 #tooltip{
   position:fixed;
@@ -417,7 +417,7 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 
 <div id="realtimePage">
   <div class="rt-head" id="rtStats"></div>
-  <div class="rt-note">一级分类按当日核心关联题材收敛（触及涨停 ≥3 只独立成类）；每只股票只进入一个主类，其余题材列在右侧下方。平台归因不可用时显示关联题材并注明来源，不编造。</div>
+  <div class="rt-note">一级分类按当日核心关联题材收敛（触及涨停 ≥3 只独立成类）；每只股票只进入一个主类，其余题材列在右侧下方。题材按当日涨幅排序。</div>
   <div id="rtTopics"></div>
 </div>
 
@@ -768,10 +768,13 @@ function renderTable() {
   document.querySelector("#ztTable tbody").innerHTML = list.map(s => {
     const concepts = (s.concepts || []).filter(okConcept);
     const top3 = concepts.slice(0, 3);
-    const fullTip = tipSection("全部关联题材", tipChips(concepts.map(c => {
-      const pctText = c.pct == null ? "" : ` ${fmtPct(c.pct)}`;
-      return c.name + pctText;
-    }), null));
+    const fullTip = tipSection(
+      "全部关联题材（按当日涨幅排序）",
+      tipChips(concepts.map(c => {
+        const pctText = c.pct == null ? "" : ` ${fmtPct(c.pct)}`;
+        return c.name + pctText;
+      }), null)
+    );
     const tipId = regTip(fullTip);
     return `
       <tr>
@@ -829,7 +832,7 @@ function renderRealtime() {
   if (coreNames.length < 4) {
     coreNames = Object.entries(conceptCount)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
+      .slice(0, 8)
       .map(([k]) => k);
   }
   const coreSet = new Set(coreNames);
@@ -889,8 +892,8 @@ function renderRealtime() {
             const badgeCls = st.status === "封板" ? "sealed" : st.status === "回封" ? "resealed" : "broken";
             const rinfo = SNAP.reasons[st.code] || {};
             const cs = (st.concepts || []).filter(okConcept);
-            const reasonText = rinfo.text || st.reason || (cs.length ? "暂无平台涨停归因；关联题材：" + cs.slice(0, 4).map(c => c.name).join("、") : "暂无可靠归因");
-            const source = rinfo.source || "东方财富概念板块";
+            const reasonText = rinfo.text || st.reason || (cs.length ? "题材归类：" + cs.slice(0, 4).map(c => c.name + (c.pct != null ? `(${fmtPct(c.pct)})` : "")).join("、") : "暂无可靠归因");
+            const source = rinfo.source || "东方财富概念/行业板块";
             const rtime = rinfo.ts ? new Date(rinfo.ts).toLocaleTimeString() : "—";
 
             const others = (st._others || []).slice(0, 4);
