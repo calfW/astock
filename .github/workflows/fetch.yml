@@ -17,7 +17,7 @@ jobs:
         run: |
           mkdir -p docs
           python3 - <<'PYEOF'
-          import json, time, urllib.request, os
+          import json, time, urllib.request, os, re
           from datetime import datetime, timedelta
 
           UT = "7eea3edcaed734bea9cbfc24409ed989"
@@ -65,7 +65,7 @@ jobs:
           def fetch_concept_pct():
               try:
                   j = fetch_json(f"{EMQ}/api/qt/clist/get?pn=1&pz=1000&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3&fields=f12,f14,f3", "https://quote.eastmoney.com/")
-                  return {x.get("f14"): x.get("f3", 0) for x in j.get("data", {}).get("diff", []) if x.get("f14")}
+                  return {x.get("f14"): x.get("f3") for x in j.get("data", {}).get("diff", []) if x.get("f14")}
               except Exception as e:
                   print(f"fetch concepts failed: {e}")
                   return {}
@@ -79,10 +79,24 @@ jobs:
                   out = {}
                   for x in (j.get("data", {}).get("info") or []):
                       code = str(x.get("code") or "").zfill(6)
-                      reason = x.get("reason_type") or ""
-                      info = x.get("reason_info") or ""
-                      concepts = x.get("concept") or []
-                      out[code] = {"reason": reason, "info": info, "concepts": concepts}
+                      reason = str(x.get("reason_type") or "")
+                      info = str(x.get("reason_info") or "")
+                      raw = x.get("concept") or []
+                      clist = []
+                      if isinstance(raw, str):
+                          clist = [c.strip() for c in re.split(r'[;；+,，、]', raw) if c.strip()]
+                      elif isinstance(raw, list):
+                          for c in raw:
+                              if isinstance(c, str) and c.strip():
+                                  clist.append(c.strip())
+                              elif isinstance(c, dict):
+                                  n = c.get("name") or c.get("concept_name") or ""
+                                  if n:
+                                      clist.append(str(n).strip())
+                      if not clist and reason:
+                          clist = [p.strip() for p in re.split(r'[;；+,，、]', reason) if p.strip()]
+                      out[code] = {"reason": reason, "info": info, "concepts": clist}
+                  print(f"ths reasons: {len(out)} stocks")
                   return out
               except Exception as e:
                   print(f"ths failed: {e}")
@@ -97,8 +111,7 @@ jobs:
           ths_map = fetch_ths_reasons(date)
 
           def norm_code(x):
-              c = str(x.get("c") or "")
-              return c.zfill(6)
+              return str(x.get("c") or "").zfill(6)
 
           def build_stock(x, status):
               code = norm_code(x)
@@ -107,17 +120,26 @@ jobs:
               hybk = x.get("hybk") or x.get("zqmc") or "其他"
               ths = ths_map.get(code, {})
               concepts = []
-              if ths.get("concepts"):
-                  for c in ths["concepts"]:
-                      name = c if isinstance(c, str) else (c.get("name") or c.get("concept_name") or "")
-                      if name:
-                          concepts.append({"name": name, "pct": concept_pct.get(name, 0)})
+              for name in (ths.get("concepts") or []):
+                  if not name:
+                      continue
+                  pct = concept_pct.get(name)
+                  if pct is None:
+                      pct = concept_pct.get(name + "概念")
+                  if pct is None:
+                      alt = name.replace("概念", "").strip()
+                      if alt:
+                          pct = concept_pct.get(alt)
+                  concepts.append({"name": name, "pct": pct})
               if not concepts:
-                  concepts = [{"name": hybk, "pct": concept_pct.get(hybk, 0)}]
-              concepts.sort(key=lambda z: z["pct"], reverse=True)
+                  pct = concept_pct.get(hybk)
+                  if pct is None:
+                      pct = concept_pct.get(hybk + "概念")
+                  concepts = [{"name": hybk, "pct": pct}]
+              concepts.sort(key=lambda z: (z["pct"] is not None, z["pct"] if z["pct"] is not None else -1e9), reverse=True)
               reason_text = ths.get("reason") or ths.get("info") or ""
               if not reason_text and concepts:
-                  reason_text = concepts[0]["name"] + "（行业/题材归类）"
+                  reason_text = "、".join([c["name"] for c in concepts[:3]])
               price = x.get("p") or 0
               amount = x.get("amount") or 0
               vol = x.get("vol")
@@ -160,7 +182,6 @@ jobs:
 
           touched = zt + zb
           touched.sort(key=lambda s: (-s["lbc"], -s["amount"]))
-
           dt = [{"code": norm_code(x), "name": x.get("n") or ""} for x in dt_raw]
 
           by_lbc = {}
@@ -172,7 +193,7 @@ jobs:
           for s in zt:
               for c in s["concepts"]:
                   sector_count[c["name"]] = sector_count.get(c["name"], 0) + 1
-          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -concept_pct.get(x[0], 0)))[:15]
+          top_sectors = sorted(sector_count.items(), key=lambda x: (-x[1], -(concept_pct.get(x[0]) or 0)))[:15]
 
           hist_file = "docs/history.json"
           history = []
@@ -188,9 +209,7 @@ jobs:
               for i in range(1, 75):
                   d = datetime.now() - timedelta(days=i)
                   ymd = d.strftime("%Y%m%d")
-                  if ymd in hist_by_date:
-                      continue
-                  if d.weekday() >= 5:
+                  if ymd in hist_by_date or d.weekday() >= 5:
                       continue
                   p = fetch_pool("zt", ymd)
                   if p:
@@ -230,29 +249,20 @@ jobs:
               "index": idx,
               "totalAmount": total_amt,
               "prevTotalAmount": prev_amt,
-              "zt": zt,
-              "zb": zb,
-              "touched": touched,
-              "dt": dt,
-              "reasons": reasons,
-              "history": history,
+              "zt": zt, "zb": zb, "touched": touched, "dt": dt,
+              "reasons": reasons, "history": history,
               "stats": {
-                  "ztCount": len(zt),
-                  "zbCount": len(zb),
-                  "dtCount": len(dt),
-                  "touchedCount": len(touched),
-                  "sealRate": seal_rate,
+                  "ztCount": len(zt), "zbCount": len(zb), "dtCount": len(dt),
+                  "touchedCount": len(touched), "sealRate": seal_rate,
                   "yizi": [s for s in zt if s["isYizi"]],
-                  "maxLbc": max_lbc,
-                  "ladder": by_lbc,
-                  "topSectors": top_sectors
+                  "maxLbc": max_lbc, "ladder": by_lbc, "topSectors": top_sectors
               }
           }
           with open("docs/data.json", "w", encoding="utf-8") as f:
               json.dump(snap, f, ensure_ascii=False)
           with open("docs/history.json", "w", encoding="utf-8") as f:
               json.dump(history, f, ensure_ascii=False)
-          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)} touched={len(touched)} hist={len(history)}")
+          print(f"Updated date={date} zt={len(zt)} zb={len(zb)} dt={len(dt)}")
           PYEOF
       - name: Commit data
         run: |
