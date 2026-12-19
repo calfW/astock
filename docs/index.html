@@ -284,16 +284,16 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 }
 .rt-stat .label{font-size:11px;color:var(--text2)}
 .rt-stat .num{font-size:20px;font-weight:600;margin-top:3px}
-.rt-note{font-size:11px;color:var(--text3);margin:-6px 0 12px 0;line-height:1.6}
+.rt-note{font-size:11px;color:var(--text3);margin:-6px 0 14px 0;line-height:1.6}
 .topic{
   border:1px solid var(--border);
   border-radius:6px;
-  margin-bottom:10px;
+  margin-bottom:12px;
   overflow:hidden;
   background:var(--panel);
 }
 .topic-h{
-  padding:9px 14px;
+  padding:10px 14px;
   background:var(--panel2);
   display:flex;
   justify-content:space-between;
@@ -305,19 +305,30 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 .topic-h .meta{font-weight:400;color:var(--text3);font-size:11px}
 .stock-row{
   display:flex;
-  gap:14px;
-  padding:8px 14px;
+  gap:18px;
+  padding:10px 14px;
   border-top:1px solid var(--border);
   align-items:flex-start;
   flex-wrap:wrap;
 }
 .stock-row:first-child{border-top:none}
 .stock-row:hover{background:var(--bg)}
-.stock-row .left{display:flex;gap:9px;align-items:center;min-width:330px;flex:0 0 auto;flex-wrap:wrap}
-.stock-row .name{font-weight:600}
-.stock-row .code{font-family:"SF Mono",ui-monospace,monospace;font-size:11px;color:var(--text3)}
-.stock-row .right{flex:1;color:var(--text2);font-size:12px;line-height:1.65;min-width:240px}
-.stock-row .other-tags{display:inline-flex;flex-wrap:wrap;gap:2px;align-items:center}
+.stock-main{
+  display:flex;
+  gap:8px;
+  align-items:center;
+  width:340px;
+  flex-shrink:0;
+  flex-wrap:wrap;
+  min-height:22px;
+}
+.stock-detail{flex:1;min-width:260px}
+.stock-main .name{font-weight:600;font-size:13px}
+.stock-main .code{font-family:"SF Mono",ui-monospace,monospace;font-size:11px;color:var(--text3)}
+.stock-main .pct{font-weight:500}
+.reason-text{color:var(--text);font-size:12.5px;line-height:1.65}
+.reason-meta{font-size:11px;color:var(--text3);margin-top:2px}
+.other-line{margin-top:5px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:11px;color:var(--text3)}
 .badge{font-size:10.5px;padding:2px 6px;border-radius:3px;font-weight:500}
 .badge.sealed{background:var(--red-bg);color:var(--red-text);border:1px solid rgba(217,43,43,.28)}
 .badge.broken{background:rgba(201,106,0,.1);color:var(--amber);border:1px solid rgba(201,106,0,.28)}
@@ -337,7 +348,7 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
   #filters{padding:8px 12px}
   .table-wrap{padding:0 12px}
   #realtimePage{padding:12px}
-  .stock-row .left{min-width:100%}
+  .stock-main{width:100%}
   tbody td{padding:6px 8px}
 }
 </style>
@@ -406,7 +417,7 @@ body[data-theme="dark"] #tooltip{box-shadow:0 10px 30px rgba(0,0,0,.65)}
 
 <div id="realtimePage">
   <div class="rt-head" id="rtStats"></div>
-  <div class="rt-note">分类按主要关联题材收敛（当日触及涨停 ≥3 只独立成类），一只股票只进入主类，其余关联题材显示在个股行内标签中。归因合并财联社 / 同花顺 / 东方财富，不可靠时标注来源，不编造。</div>
+  <div class="rt-note">一级分类按当日核心关联题材收敛（触及涨停 ≥3 只独立成类）；每只股票只进入一个主类，其余题材列在右侧下方。平台归因不可用时显示关联题材并注明来源，不编造。</div>
   <div id="rtTopics"></div>
 </div>
 
@@ -420,6 +431,19 @@ let TIP_MAP = {};
 let TIP_SEQ = 0;
 
 const cssVar = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+
+const FRONT_GENERIC = [
+  "最近多板", "昨日涨停", "昨日连板", "昨日触板", "融资融券", "深股通", "沪股通",
+  "转债标的", "预亏预减", "预盈预增", "微盘股", "标准普尔", "富时罗素", "MSCI",
+  "国企改革", "央国企", "专精特新"
+];
+const okConcept = c => {
+  if (!c || !c.name) return false;
+  for (const k of FRONT_GENERIC) {
+    if (c.name.includes(k)) return false;
+  }
+  return true;
+};
 
 function initTheme() {
   const saved = localStorage.getItem("theme");
@@ -742,7 +766,7 @@ function renderTable() {
 
   document.getElementById("tableCount").textContent = list.length + " 只";
   document.querySelector("#ztTable tbody").innerHTML = list.map(s => {
-    const concepts = s.concepts || [];
+    const concepts = (s.concepts || []).filter(okConcept);
     const top3 = concepts.slice(0, 3);
     const fullTip = tipSection("全部关联题材", tipChips(concepts.map(c => {
       const pctText = c.pct == null ? "" : ` ${fmtPct(c.pct)}`;
@@ -791,25 +815,42 @@ function renderRealtime() {
     <div class="rt-stat"><div class="label">当前炸板</div><div class="num" style="color:var(--amber)">${s.zbCount}</div></div>
     <div class="rt-stat"><div class="label">交易日 / 更新时间</div><div style="font-size:12.5px;color:var(--text2);margin-top:6px">${SNAP.date} · ${new Date(SNAP.ts).toLocaleTimeString()}</div></div>`;
 
-  const threshold = 3;
-  const count = {};
+  const conceptCount = {};
   touched.forEach(st => {
-    (st.concepts || []).forEach(c => {
-      if (c && c.name) count[c.name] = (count[c.name] || 0) + 1;
+    (st.concepts || []).filter(okConcept).forEach(c => {
+      conceptCount[c.name] = (conceptCount[c.name] || 0) + 1;
     });
   });
-  const majorNames = new Set(
-    Object.entries(count)
-      .filter(([k, v]) => v >= threshold)
-      .map(([k]) => k)
-  );
+
+  let coreNames = Object.entries(conceptCount)
+    .filter(([k, v]) => v >= 3)
+    .map(([k]) => k);
+
+  if (coreNames.length < 4) {
+    coreNames = Object.entries(conceptCount)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([k]) => k);
+  }
+  const coreSet = new Set(coreNames);
+  const coreFreq = n => conceptCount[n] || 0;
 
   const groups = {};
   touched.forEach(st => {
-    const cs = (st.concepts || []).filter(c => c && c.name);
-    const major = cs.find(c => majorNames.has(c.name));
-    const mainName = major ? major.name : "其他题材";
-    const mainPct = major ? major.pct : null;
+    const cs = (st.concepts || []).filter(okConcept);
+    const coreCs = cs.filter(c => coreSet.has(c.name));
+    let mainName = "其他题材";
+    let mainPct = null;
+
+    if (coreCs.length) {
+      coreCs.sort((a, b) =>
+        (coreFreq(b.name) - coreFreq(a.name)) ||
+        ((b.pct ?? -1e9) - (a.pct ?? -1e9))
+      );
+      mainName = coreCs[0].name;
+      mainPct = coreCs[0].pct;
+    }
+
     const others = cs.filter(c => c.name !== mainName);
     (groups[mainName] = groups[mainName] || []).push({
       ...st,
@@ -847,36 +888,35 @@ function renderRealtime() {
           ${arr.map(st => {
             const badgeCls = st.status === "封板" ? "sealed" : st.status === "回封" ? "resealed" : "broken";
             const rinfo = SNAP.reasons[st.code] || {};
-            const reasonText = rinfo.text || st.reason || "暂无可靠归因";
-            const source = rinfo.source || "—";
+            const cs = (st.concepts || []).filter(okConcept);
+            const reasonText = rinfo.text || st.reason || (cs.length ? "暂无平台涨停归因；关联题材：" + cs.slice(0, 4).map(c => c.name).join("、") : "暂无可靠归因");
+            const source = rinfo.source || "东方财富概念板块";
             const rtime = rinfo.ts ? new Date(rinfo.ts).toLocaleTimeString() : "—";
 
-            const others = st._others || [];
-            const otherTags = others.slice(0, 3).map(c => {
+            const others = (st._others || []).slice(0, 4);
+            const moreCount = (st._others || []).length > 4 ? (st._others.length - 4) : 0;
+            const otherTags = others.map(c => {
               const pctColor = c.pct == null ? 'var(--text3)' : c.pct > 0 ? 'var(--red-text)' : c.pct < 0 ? 'var(--green-text)' : 'var(--text2)';
               return `<span class="tag sec">${esc(c.name)}${c.pct != null ? ` <span style="color:${pctColor}">${fmtPct(c.pct)}</span>` : ''}</span>`;
             }).join("");
-            const moreCount = others.length > 3
-              ? `<span style="font-size:10.5px;color:var(--text3)">+${others.length - 3}</span>`
-              : "";
             const otherTipId = regTip(tipSection(
-              "其他关联题材",
-              tipChips(others.map(c => c.name + (c.pct != null ? ` ${fmtPct(c.pct)}` : "")), null)
+              "全部关联题材",
+              tipChips((st.concepts || []).filter(okConcept).map(c => c.name + (c.pct != null ? ` ${fmtPct(c.pct)}` : "")), null)
             ));
 
             return `
               <div class="stock-row">
-                <div class="left">
+                <div class="stock-main">
                   <span class="name">${st.name}</span>
                   <span class="code">${st.code}</span>
-                  <span class="${cls(st.pct)}" style="font-weight:500">${fmtPct(st.pct)}</span>
+                  <span class="pct ${cls(st.pct)}">${fmtPct(st.pct)}</span>
                   <span class="tag lb">${st.lbc >= 2 ? st.lbc + "板" : "首板"}</span>
                   <span class="badge ${badgeCls}">${st.status || "封板"}</span>
-                  <span class="other-tags" data-tip-id="${otherTipId}">${otherTags}${moreCount}</span>
                 </div>
-                <div class="right">
-                  <div>${esc(reasonText)}</div>
-                  <div style="font-size:11px;color:var(--text3);margin-top:2px">来源：${esc(source)} · 更新：${rtime}</div>
+                <div class="stock-detail">
+                  <div class="reason-text">${esc(reasonText)}</div>
+                  <div class="reason-meta">来源：${esc(source)} · 更新：${rtime}</div>
+                  ${others.length ? `<div class="other-line" data-tip-id="${otherTipId}">其他题材：${otherTags}${moreCount ? `<span style="color:var(--text3)">+${moreCount}</span>` : ""}</div>` : ""}
                 </div>
               </div>`;
           }).join("")}
