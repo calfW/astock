@@ -1,0 +1,118 @@
+name: Fetch A-share Data
+
+on:
+  schedule:
+    - cron: "*/15 1-7 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch data
+        run: |
+          mkdir -p docs
+          python3 - <<'PYEOF'
+          import json, time, urllib.request
+          from datetime import datetime, timedelta
+
+          UT = "7eea3edcaed734bea9cbfc24409ed989"
+          EM = "https://push2ex.eastmoney.com"
+          EMQ = "https://push2.eastmoney.com"
+          UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+
+          def fetch(url, referer="https://quote.eastmoney.com/"):
+              req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": referer})
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          def resolve_date():
+              for i in range(7):
+                  d = datetime.now() - timedelta(days=i)
+                  ymd = d.strftime("%Y%m%d")
+                  try:
+                      j = fetch(f"{EM}/getTopicZTPool?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fbt:asc&date={ymd}")
+                      if j.get("data", {}).get("pool"):
+                          return ymd
+                  except Exception as e:
+                      print(f"resolve {ymd} failed: {e}")
+              return datetime.now().strftime("%Y%m%d")
+
+          def fetch_pool(kind, date):
+              mapping = {"zt": "getTopicZTPool", "zb": "getTopicZBPool", "dt": "getTopicDTPool"}
+              try:
+                  j = fetch(f"{EM}/{mapping[kind]}?ut={UT}&dpt=wz.ztzt&Pageindex=0&pagesize=500&sort=fbt:asc&date={date}")
+                  return j.get("data", {}).get("pool") or []
+              except Exception as e:
+                  print(f"fetch {kind} failed: {e}")
+                  return []
+
+          def fetch_index():
+              try:
+                  secids = "1.000001,0.399001,0.399006,1.000688"
+                  j = fetch(f"{EMQ}/api/qt/ulist.np/get?fltt=2&secids={secids}&fields=f2,f3,f4,f12,f14,f6&_={int(time.time()*1000)}")
+                  return [{"code": x["f12"], "name": x["f14"], "price": x["f2"], "pct": x["f3"], "chg": x["f4"], "amount": x["f6"]} for x in j.get("data", {}).get("diff", [])]
+              except Exception as e:
+                  print(f"fetch index failed: {e}")
+                  return []
+
+          date = resolve_date()
+          zt_raw = fetch_pool("zt", date)
+          zb_raw = fetch_pool("zb", date)
+          dt_raw = fetch_pool("dt", date)
+          idx = fetch_index()
+
+          zt = []
+          for x in zt_raw:
+              fbt = str(x.get("fbt", ""))
+              lbt = str(x.get("lbt", ""))
+              zt.append({
+                  "code": x.get("c", ""), "name": x.get("n", ""),
+                  "pct": x.get("zdp", 0), "price": x.get("p", 0),
+                  "lbc": x.get("lbc", 1) or 1, "zbc": x.get("zbc", 0) or 0,
+                  "fbt": fbt, "lbt": lbt, "fund": x.get("fund", 0),
+                  "amount": x.get("amount", 0), "ltsz": x.get("ltsz", 0),
+                  "sector": x.get("hybk") or x.get("zqmc") or "其他",
+                  "isYizi": fbt != "" and fbt <= "093000" and fbt == lbt
+              })
+          dt = [{"code": x.get("c", ""), "name": x.get("n", "")} for x in dt_raw]
+
+          by_lbc = {}
+          for s in zt:
+              k = "5+" if s["lbc"] >= 5 else str(s["lbc"])
+              by_lbc.setdefault(k, []).append(s)
+
+          sc = {}
+          for s in zt:
+              sc[s["sector"]] = sc.get(s["sector"], 0) + 1
+          top_sectors = sorted(sc.items(), key=lambda x: -x[1])[:10]
+
+          total_zt_zb = len(zt) + len(zb_raw)
+          seal_rate = (len(zt) / total_zt_zb * 100) if total_zt_zb else 0
+          max_lbc = max((s["lbc"] for s in zt), default=0)
+
+          snap = {
+              "ts": int(time.time() * 1000), "date": date, "index": idx,
+              "zt": zt, "dt": dt, "reasons": {},
+              "stats": {
+                  "ztCount": len(zt), "dtCount": len(dt), "zbCount": len(zb_raw),
+                  "sealRate": seal_rate,
+                  "yizi": [s for s in zt if s["isYizi"]],
+                  "maxLbc": max_lbc, "ladder": by_lbc, "topSectors": top_sectors
+              }
+          }
+          with open("docs/data.json", "w", encoding="utf-8") as f:
+              json.dump(snap, f, ensure_ascii=False)
+          print(f"Updated: date={date} zt={len(zt)} dt={len(dt)} zb={len(zb_raw)}")
+          PYEOF
+      - name: Commit data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data.json
+          git diff --cached --quiet || git commit -m "Update data $(date -u +%Y%m%d-%H%M)"
+          git push
